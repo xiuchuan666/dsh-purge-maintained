@@ -283,7 +283,7 @@ node scripts/e2e-desktop.mjs --main "<纯净 main.js>"
 
 **回退**：`git revert <commit>`。首个基线提交是 `fa8d09d`，之后每一步都是独立可回退的提交。
 
-更细的流程见 [MAINTENANCE.md](MAINTENANCE.md)。
+开发、新增功能、架构边界与发版配方见 [GOVERNANCE.md](GOVERNANCE.md)（AI 代理入口见 [AGENTS.md](AGENTS.md)）；历史排坑与细节归档见 [MAINTENANCE.md](MAINTENANCE.md)。
 
 ---
 
