@@ -65,4 +65,9 @@
 - **解法**：更新链写进独立 cmd 脚本 `update-104.cmd`（杀宿主 → timeout 等待 → `profile-install --apply --force` → 安装器自动重启宿主），用 `Win32_Process.Create`（CIM/WMI）拉起——其父进程是系统服务而非 DSH 进程树，宿主死亡不影响脚本继续执行。日志 `%TEMP%\dsh-update-104.log` 记录全程。
 - **落点**：每次需要杀宿主的自更新，一律走「独立 cmd 脚本 + Win32_Process.Create 拉起」模式，不再在会话内直接 taskkill 宿主。模板：`C:\Users\Administrator\.dsh\dsh-purge\update-104.cmd`。
 
-### A2 （保留位）
+### A2 临时验证产物堆积（2026-11-29，全仓清场）
+
+- **现象**：工作区根目录积累 88 个 `.tmp-*` 文件 + 10 个 `.tmp-` 目录共 952M（含 `.tmp-tree/` rc 预演装树 926M、`.tmp-check-*.log` 六份近 400K 的 check 输出、`.tmp-split/` 拆分验证时期 12 个 probe 脚本）。git 仓库全程干净（`.gitignore` 的 `.tmp-*` 规则挡住了提交），但磁盘被占满、目录视觉混乱。
+- **根因**：防线只挡 git 不挡磁盘。AI 工作模式是「改一处 → 跑一次验证 → 结论入档 → 走人」，中间没有「清场」动作；`.tmp-` 前缀本身声明了临时性，但没有任何机制执行删除。AGENTS.md 旧规则只说「不要提交」，没说「跑完要删」。
+- **解法**：三层落地——(1) 立即清场 `rm -rf .tmp-*` 回收 952M；(2) `npm run clean`（`scripts/clean-tmp.mjs`）机械执行清场：根目录 `.tmp-*`、`scripts/tmp-*.mjs`、孤儿 `*.log`，支持 `--dry`；(3) AGENTS.md 新增第 9 条硬性红线「任务收尾必须清场」：验证产物统一 `.tmp-` 前缀，收尾跑 `npm run clean` + `git status`/`ls .tmp-*` 双查。
+- **落点**：小步验证本身是对的（防回归），错的是跑完不删。会话收尾把 `npm run clean` 当成和 `npm run check` 同级别的既定步骤；有复用价值的临时测试按 `scripts/tmp-*.mjs → 稳定后转正 test-*.mjs` 晋升（转正后改名，纳入 `npm test` 自动发现与 test-map 索引）。

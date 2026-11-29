@@ -1,6 +1,6 @@
 # dsh-purge · 本机维护副本
 
-**Version 1.1.104** · Node.js >= 24 · 适配 dsh `0.2.2-rc.5`
+**Version 1.1.105** · Node.js >= 24 · 适配 dsh `0.2.2-rc.5`
 
 这是 `dsh-purge` 的**私有维护基线**，不是面向公众分发的仓库。
 
@@ -8,7 +8,7 @@
 
 | 事实 | 值 |
 |---|---|
-| 版本 | 1.1.104 |
+| 版本 | 1.1.105 |
 | 运行时依赖 | 零（只用 Node 内置模块） |
 | 目标宿主 | `@deepseek-ai/dsh` 0.2.2-rc.5（另兼容 0.2.2-rc.3 / 0.2.2-rc.2 / 0.2.2-rc.1 / 0.2.1-rc.5 / 0.2.1-rc.2） |
 | 补丁条数 | 88 条（`PATCHES` 10 / `CODE_PATCHES` 3 / `ENGINE_PATCHES` 8 / `NEW_TOOL_PATCHES` 67，按数组顺序应用） |

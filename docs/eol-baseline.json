@@ -3,6 +3,8 @@
   "files": {
     ".github/workflows/ci.yml": "lf",
     ".github/workflows/release.yml": "crlf",
+    "AGENTS.md": "crlf",
+    "GOVERNANCE.md": "crlf",
     "LICENSE-COMMERCIAL.md": "crlf",
     "MAINTENANCE.md": "lf",
     "README.md": "crlf",
@@ -32,6 +34,7 @@
     "docs/ab-v6-regression.json": "lf",
     "docs/banner.svg": "crlf",
     "docs/choke-baseline.json": "lf",
+    "docs/doc-governance.md": "lf",
     "docs/drill-auth-legal.html": "crlf",
     "docs/eol-baseline.json": "lf",
     "docs/eval/README.md": "lf",

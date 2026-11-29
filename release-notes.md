@@ -1,3 +1,13 @@
+# 1.1.105
+
+**AI 过度测试垃圾治理：清场机制化（事故档案 A2）。**
+
+- **清场 952M**：根目录 88 个 `.tmp-*` 文件 + 10 个 `.tmp-` 目录（含 rc 预演装树 926M）一次性清除；结论均已入档（GOVERNANCE/MAINTENANCE/host-adopt-runbook），零信息损失。
+- **`npm run clean`**：新增 `scripts/clean-tmp.mjs`——清根目录 `.tmp-*`、`scripts/tmp-*.mjs`、孤儿 `*.log`，支持 `--dry`；只清工作区顶层不递归。临时产物统一 `.tmp-` 前缀约定从此有机械执行点。
+- **AGENTS.md 第 9 条硬性红线**「任务收尾必须清场」：验证产物 `.tmp-` 前缀，结论入档后即弃，收尾 `npm run clean` + `git status`/`ls .tmp-*` 双查。小步跑测试本身是对的（防回归），错的是跑完不删。
+- **`docs/doc-governance.md` 事故档案 A2**：现象/根因（防线只挡 git 不挡磁盘）/解法（三层）/落点（临时测试晋升通道 `tmp-*.mjs → test-*.mjs` 转正）。
+- **回归**：4208 用例 fail 0，eol 基线 464 文件。
+
 # 1.1.104
 
 **默认注入换带卡版 v7，与本地安装闭环对齐。**

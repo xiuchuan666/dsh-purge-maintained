@@ -16,6 +16,7 @@
 6. **不要重排 `ALL_PATCHES`**：新补丁或新 replacement 只能追加在末尾，并同步 `scripts/test-patch-registry.mjs`、`docs/patch-gates.json`、`docs/patch-contracts.json`。
 7. **不要用 `--update` 掩盖失败**：`check-eol.mjs --update` 只用于登记有意新增的文本文件；`npm run test:baseline` 只用于锁高覆盖率，不得用来吞掉下跌。
 8. **不要提交私有/临时产物**：严禁把 `.tmp-*`、`*.tgz`、`*.bak`、`lib/default-prompt-inject.md` 提交进 git；不要开启在线更新（保持 `ONLINE_UPDATES_ENABLED = false`）。
+9. **任务收尾必须清场**：验证产物用 `.tmp-` 前缀（含一次性脚本 `scripts/tmp-*.mjs`），结论入档后产物即弃——收尾时跑 `npm run clean`（`scripts/clean-tmp.mjs`），并 `git status` + `ls .tmp-*` 双查，脏则当场清。小步跑测试本身是对的（防回归），错的是跑完不删（见 `docs/doc-governance.md` 事故档案 A2）。
 
 ## 常用扩展点速查
 
