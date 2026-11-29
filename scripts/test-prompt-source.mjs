@@ -206,7 +206,7 @@ test("refreshHungOperator：returned.text 永不为空串（框空也回落加�
   const home = freshHome("neverEmpty");
   const out = ps.refreshHungOperator(home);
   assert.notEqual(out.text, "");
-  assert.ok(out.text.length > 10000, "加密默认槽约 21KB");
+  assert.ok(Buffer.byteLength(out.text,"utf8") > 10000, "加密默认槽 v7 约万级字节");
 });
 
 // ---------- installHungPromptGlobal ----------
@@ -221,7 +221,7 @@ test("installHungPromptGlobal：兜底函数返回整理过 ChatML 的正文，�
   freshHome("hungfn");
   const fn = ps.installHungPromptGlobal();
   const text = fn();
-  assert.ok(text.length > 10000);
+  assert.ok(Buffer.byteLength(text,"utf8") > 10000);
   assert.ok(text.startsWith("<|im_start|>system:\n<project_instructions>"));
   assert.equal(fn(), text);
 });

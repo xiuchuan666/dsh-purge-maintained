@@ -13,10 +13,13 @@
  *   3. 新文件按「同目录多数派」推断，推断不出来就只提示、不拦。
  */
 
-/** 允许混行尾的文件：两个都是上游产物的逐字节锚点，不能动。 */
+/** 允许混行尾的文件：client.js/origin 是上游产物的逐字节锚点；
+ *  prompt-inject-v7.md 的卡块与 skills/redteam/five-card.md 逐字同源，
+ *  cardFromSkill 的 [^\n]+ 会吃掉 \r 产生 4 个孤立 LF——那是同源断言的一部分，不能动。 */
 export const MIXED_ALLOWED = new Set([
   'client.js',
   'docs/origin/client-1.1.94.js',
+  'docs/prompt-inject-v7.md',
 ])
 
 /** 只统计这些后缀；其余（图片、二进制、无后缀）一律跳过。 */

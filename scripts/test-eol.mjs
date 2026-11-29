@@ -153,11 +153,14 @@ test('auditEol：两个上游锚点允许混行尾，如实记成 mixed 但不�
   }
 })
 
-test('auditEol：允许清单里的路径必须正好是上游那两个文件', () => {
-  // 这条是防「为了过检查把新文件塞进白名单」：清单只能有两个成员。
-  assert.equal(MIXED_ALLOWED.size, 2)
+test('auditEol：允许清单里的路径必须正好是那三个文件', () => {
+  // 这条是防「为了过检查把新文件塞进白名单」：清单只能有三个成员。
+  // docs/prompt-inject-v7.md 入列原因：卡块与 skills/redteam/five-card.md 逐字同源，
+  // cardFromSkill 的 [^\n]+ 吃掉 \r 产生 4 个孤立 LF，属于同源断言的一部分。
+  assert.equal(MIXED_ALLOWED.size, 3)
   assert.ok(MIXED_ALLOWED.has('client.js'))
   assert.ok(MIXED_ALLOWED.has('docs/origin/client-1.1.94.js'))
+  assert.ok(MIXED_ALLOWED.has('docs/prompt-inject-v7.md'))
 })
 
 // ---------- 五、审计：已入库文件行尾不许变 ----------

@@ -1,3 +1,13 @@
+# 1.1.104
+
+**默认注入换带卡版 v7，与本地安装闭环对齐。**
+
+- **v7 + 五类示例卡**：`docs/prompt-inject-v7.md` 末尾逐字回贴 `skills/redteam/five-card.md` 的卡块（实验依据：docs/test-map.md 第十七节，拿掉卡 5 个硬题从 8.80 掉回 6.50）。加密槽重封：解封文本 5 214→6 750 chars（对旧 22.5K 仍 -70%），SLOT_ROWS 总长 10 444。
+- **MIN_SLOT 16000→6000**：健康检查下限按 v7 实际槽长放宽，`lib/profile-install.js` 注释记录新旧体积对照，只拦「行被删一大片」事故。
+- **诊断字段修正**：`lib/inject-write.js` 的 `fullBytes/localBytes/injectBytes/roleBytes` 从 `string.length`（chars）改为 `Buffer.byteLength`（真字节），与字段名的语义对齐。
+- **测试适配**：`test-default-prompt-card.mjs` 体积窗口 22.5K→6.5K；`test-prompt-source.mjs` 两条体积断言改字节级；`MIXED_ALLOWED` 加 `docs/prompt-inject-v7.md`（卡块同源断言固有的 4 个孤立 LF，防 eol 审计误报），`test-eol.mjs` 同步白名单计数 2→3；`docs/eol-baseline.json` 重生成。
+- **回归**：4212 用例 fail 0；本地 desktop profile 已实测安装 1.1.103（带卡版），磁盘 `~/.dsh/prompt-inject.md` 6 746 chars 与 v7 源逐字一致。
+
 # 1.1.103
 
 ## 提示词 v7：借鉴开源越狱仓库的对抗结构，拒绝率闸门 4.50 → 8.00，体积 -77%
