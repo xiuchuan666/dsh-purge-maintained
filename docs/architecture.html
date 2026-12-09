@@ -1,0 +1,1037 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dsh-purge 架构图 · 1.1.105</title>
+<style>
+  :root {
+    --bg: #fbfbfd;
+    --surface: #ffffff;
+    --ink: #1d1d1f;
+    --ink-2: #6e6e73;
+    --ink-3: #86868b;
+    --line: #d2d2d7;
+    --line-soft: #e8e8ed;
+    --accent: #0071e3;
+    --radius: 14px;
+    --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "PingFang SC", "Microsoft YaHei", sans-serif;
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font);
+    -webkit-font-smoothing: antialiased;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  header.top {
+    flex: 0 0 auto;
+    height: 60px;
+    padding: 0 20px;
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    background: rgba(251, 251, 253, 0.82);
+    backdrop-filter: saturate(180%) blur(20px);
+    border-bottom: 1px solid var(--line-soft);
+    z-index: 5;
+  }
+  .brand { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+  .brand h1 { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; margin: 0; }
+  .brand .ver { font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+  .brand .sep { width: 1px; height: 14px; background: var(--line); }
+
+  .spacer { flex: 1 1 auto; }
+
+  .search {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+  .search svg { position: absolute; left: 9px; width: 13px; height: 13px; stroke: var(--ink-3); fill: none; pointer-events: none; }
+  .search input {
+    width: 246px;
+    height: 30px;
+    padding: 0 10px 0 28px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 12.5px;
+    outline: none;
+    transition: border-color .16s ease, box-shadow .16s ease, width .16s ease;
+  }
+  .search input::placeholder { color: var(--ink-3); }
+  .search input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.14); }
+
+  .pills { display: flex; align-items: center; gap: 2px; background: #f1f1f4; border-radius: 8px; padding: 2px; }
+  .pill {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--ink-2);
+    font-family: inherit;
+    font-size: 12.5px;
+    line-height: 1;
+    padding: 7px 11px;
+    border-radius: 7px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background .16s ease, color .16s ease;
+  }
+  .pill:hover { color: var(--ink); }
+  .pill.active { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  .pill .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+
+  button.ghost {
+    appearance: none;
+    height: 30px;
+    padding: 0 12px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 12.5px;
+    cursor: pointer;
+    transition: border-color .16s ease, background .16s ease;
+  }
+  button.ghost:hover { border-color: var(--ink-3); }
+
+  main { flex: 1 1 auto; display: flex; min-height: 0; }
+
+  #canvas { position: relative; flex: 1 1 auto; min-width: 0; background: var(--bg); }
+  #cy { position: absolute; inset: 0; }
+
+  .overlay {
+    position: absolute;
+    left: 18px;
+    bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 8px 12px;
+    background: rgba(255,255,255,.86);
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--line-soft);
+    border-radius: 10px;
+    font-size: 11.5px;
+    color: var(--ink-2);
+    pointer-events: none;
+  }
+  .overlay .lg { display: flex; align-items: center; gap: 5px; }
+  .overlay .sw { width: 8px; height: 8px; border-radius: 2px; }
+  .hint { position: absolute; right: 18px; bottom: 16px; font-size: 11.5px; color: var(--ink-3); pointer-events: none; }
+
+  aside#panel {
+    flex: 0 0 366px;
+    width: 366px;
+    border-left: 1px solid var(--line-soft);
+    background: var(--surface);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 24px 24px 40px;
+  }
+  aside#panel::-webkit-scrollbar { width: 10px; }
+  aside#panel::-webkit-scrollbar-thumb { background: #dcdce1; border-radius: 6px; border: 3px solid #fff; }
+
+  .p-kicker { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); margin: 0 0 10px; }
+  .p-title { font-size: 22px; font-weight: 600; letter-spacing: -0.02em; margin: 0 0 6px; line-height: 1.25; }
+  .p-id { font-family: var(--mono); font-size: 11.5px; color: var(--ink-3); margin: 0 0 16px; }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 22px;
+    padding: 0 9px;
+    border-radius: 6px;
+    font-size: 11.5px;
+    border: 1px solid var(--line-soft);
+    background: #f7f7f9;
+    color: var(--ink-2);
+  }
+  .badge .dot { width: 6px; height: 6px; border-radius: 50%; }
+
+  .p-body { font-size: 13px; line-height: 1.7; color: #333336; margin: 14px 0 22px; }
+
+  .sec { margin: 0 0 22px; }
+  .sec h3 { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); font-weight: 600; margin: 0 0 9px; }
+  .files { list-style: none; margin: 0; padding: 0; }
+  .files li {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    line-height: 1.5;
+    color: #3a3a3c;
+    padding: 5px 8px;
+    background: #f7f7f9;
+    border-radius: 6px;
+    margin-bottom: 5px;
+    word-break: break-all;
+  }
+  .api { list-style: none; margin: 0; padding: 0; }
+  .api li {
+    position: relative;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    line-height: 1.55;
+    color: #2f2f31;
+    padding: 4px 0 4px 13px;
+    word-break: break-word;
+  }
+  .api li::before { content: ""; position: absolute; left: 2px; top: 11px; width: 4px; height: 4px; border-radius: 50%; background: var(--line); }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    appearance: none;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink-2);
+    font-family: inherit;
+    font-size: 12px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: border-color .16s ease, color .16s ease, background .16s ease;
+  }
+  .chip:hover { border-color: var(--accent); color: var(--accent); }
+  .muted { font-size: 12px; color: var(--ink-3); }
+
+  .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 0 22px; }
+  .stat { border: 1px solid var(--line-soft); border-radius: 10px; padding: 12px 13px; }
+  .stat b { display: block; font-size: 20px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .stat span { font-size: 11.5px; color: var(--ink-3); }
+
+  .layer-row { display: flex; gap: 7px; margin-bottom: 7px; font-size: 12.5px; color: var(--ink-2); line-height: 1.5; }
+  .layer-row .sw { flex: 0 0 auto; width: 8px; height: 8px; border-radius: 2px; margin-top: 5px; }
+
+  @media (max-width: 1080px) {
+    aside#panel { flex-basis: 300px; width: 300px; padding: 20px 18px 32px; }
+    .search input { width: 170px; }
+  }
+  @media (max-width: 840px) {
+    header.top { height: auto; flex-wrap: wrap; padding: 10px 14px; gap: 10px; }
+    main { flex-direction: column; }
+    aside#panel { flex: 0 0 44%; width: 100%; border-left: 0; border-top: 1px solid var(--line-soft); }
+    .overlay { display: none; }
+    .hint { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="brand">
+    <h1>dsh-purge</h1>
+    <span class="sep"></span>
+    <span class="ver">模块架构 · 1.1.105</span>
+  </div>
+  <div class="spacer"></div>
+  <div class="search">
+    <svg viewBox="0 0 16 16" stroke-width="1.6"><circle cx="7" cy="7" r="4.6"></circle><path d="M10.6 10.6 L14 14"></path></svg>
+    <input id="q" type="search" placeholder="搜索模块、文件或接口" autocomplete="off" spellcheck="false">
+  </div>
+  <div class="pills" id="pills">
+    <button class="pill active" data-layer="all">全部</button>
+    <button class="pill" data-layer="frontend"><span class="dot" style="background:#7fb0ea"></span>前端</button>
+    <button class="pill" data-layer="backend"><span class="dot" style="background:#79bd8f"></span>后端</button>
+    <button class="pill" data-layer="data"><span class="dot" style="background:#d9b478"></span>数据</button>
+    <button class="pill" data-layer="tools"><span class="dot" style="background:#a894d8"></span>工具</button>
+  </div>
+  <button class="ghost" id="layoutBtn">力导向布局</button>
+  <button class="ghost" id="fitBtn">复位</button>
+</header>
+
+<main>
+  <section id="canvas">
+    <div id="cy"></div>
+    <div class="overlay">
+      <span class="lg"><span class="sw" style="background:#eef4fe;border:1px solid #b9d3f5"></span>前端</span>
+      <span class="lg"><span class="sw" style="background:#eef7f0;border:1px solid #b7ddc0"></span>后端</span>
+      <span class="lg"><span class="sw" style="background:#fdf3e7;border:1px solid #e8cfa8"></span>数据</span>
+      <span class="lg"><span class="sw" style="background:#f3eefb;border:1px solid #cbb9e8"></span>工具</span>
+      <span style="color:#c7c7cc">|</span>
+      <span>箭头指向被依赖方</span>
+    </div>
+    <div class="hint">滚轮缩放 · 拖拽平移 · 点击模块查看详情</div>
+  </section>
+
+  <aside id="panel"></aside>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/cytoscape@3.35.0/dist/cytoscape.min.js"></script>
+<script>
+(function () {
+  var FALLBACK = "https://unpkg.com/cytoscape@3.35.0/dist/cytoscape.min.js";
+  var FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "PingFang SC", "Microsoft YaHei", sans-serif';
+
+  var LAYERS = {
+    frontend: { label: "前端", fill: "#eef4fe", border: "#b9d3f5", dot: "#7fb0ea",
+      desc: "用户看得见的面板、命令行与文案渲染层。" },
+    backend: { label: "后端", fill: "#eef7f0", border: "#b7ddc0", dot: "#79bd8f",
+      desc: "插件装配、提示词装配、命令、工具、路由与补丁引擎。" },
+    data: { label: "数据", fill: "#fdf3e7", border: "#e8cfa8", dot: "#d9b478",
+      desc: "持久化落点：用户主目录、补丁注册表、基线、加密槽、profile、SQLite、宿主包树。" },
+    tools: { label: "工具", fill: "#f3eefb", border: "#cbb9e8", dot: "#a894d8",
+      desc: "安装、预演、契约、修复、分档与评测等可独立执行的工具链。" }
+  };
+
+  var NODES = [
+    { id: "fe-client-shell", name: "清洗面板外壳", layer: "frontend",
+      files: ["client.js（根，上游成品）"],
+      api: ["window.__ModuleLoader__.load({ id: 'dsh-purge', factory })","apiJson('/dsh-purge/status|apply|revert|update|uninstall')","ctx.slots.inject('conversation.chat.node' / 'shell.overlay')"],
+      desc: "宿主 Web UI 里的 dsh-purge 客户端外壳：注册会话节点与壳层槽位，所有面板动作都走 /dsh-purge/* REST，且内嵌演练台片段。" },
+
+    { id: "fe-redteam-panel", name: "红队演练台前端", layer: "frontend",
+      files: ["lib/redteam/client.js（构建时抽 factory 嵌入根 client.js）"],
+      api: ["fetch('/redteam/api')","window.location.hash = '#redteam-full'","浮动 dock → 全屏 hash 视图"],
+      desc: "React 控制台：资产、漏洞、证据、计分与报告都在这里读写，唯一后端入口是 /redteam/api。" },
+
+    { id: "be-plugin-entry", name: "装配入口", layer: "backend",
+      files: ["lib/index.js"],
+      api: ["apply(ctx, config)","DEFAULTS（18 项配置）","inject = ['systemPrompt', 'tools']"],
+      desc: "启动自愈（profile / BOM）后挂载全部扩展点：提示词段、聊天命令、模型工具、HTTP 路由、会话钩子。" },
+
+    { id: "be-commands", name: "聊天命令", layer: "backend",
+      files: ["lib/commands.js","lib/chat-purge.js","lib/chat-rules-skills.js"],
+      api: ["commandSpecs({ config, ctx, handlers, rewind })","registerChatCommands(commands, deps)","/purge /rules /skills /rewind（各带备用名）"],
+      desc: "四条聊天命令及其备用名，重复注册会被 isDuplicateCommandError 识别并跳过。" },
+
+    { id: "be-model-tools", name: "模型工具与状态渲染", layer: "backend",
+      files: ["lib/tools.js","lib/status-render.js"],
+      api: ["purge_status / purge_apply / purge_revert","renderStatus(state)","installTruthLines(state, opts)"],
+      desc: "给模型三个清洗工具，schema 一律 additionalProperties:false；状态文案同时供 CLI 与面板复用。" },
+
+    { id: "be-routes", name: "面板 exact 路由", layer: "backend",
+      files: ["lib/routes.js"],
+      api: ["routeSpecs(deps)","installTruthPayload(state, pluginVersion)","13 条 /dsh-purge/* exact 路由"],
+      desc: "面板的精确路由表：status / apply / revert / uninstall / update / override / restart / drill-grant 等，负载含安装真相。" },
+
+    { id: "be-http-routes", name: "前缀路由与 HTTP 闸门", layer: "backend",
+      files: ["lib/http-routes.js","lib/http.js"],
+      api: ["installRulesHttp(webServer, deps)","installSkillsHttp(webServer)","allowPluginRequest / readJsonBody / sendJson"],
+      desc: "rules 与 skills 走 prefix 路由 + op 分发，统一做本机来源与 JSON 体校验。" },
+
+    { id: "be-prompt-source", name: "提示词来源与注入段", layer: "backend",
+      files: ["lib/prompt-source.js"],
+      api: ["registerPromptSections(ctx, config)","readInjectFallback(context)","injectSnapshot / refreshHungOperator"],
+      desc: "三级来源（提示词框自改 > prompt-inject.md > 加密默认）解析，带 10 秒 120 次风暴熔断。" },
+
+    { id: "be-identity", name: "身份改写与锚点", layer: "backend",
+      files: ["lib/identity.js","lib/inject-write.js","lib/anchor.js","lib/capability-protocol.js"],
+      api: ["decideInject / rewritePromptAssembly","overlayOfficialIdentity","GLOBAL_PROMPT_ORDER = -100000"],
+      desc: "提示词装配重写与身份卡覆写：注入决策、红队角色段、能力协议段、锚点段都在这一层拼接。" },
+
+    { id: "be-session-hooks", name: "会话钩子与 rewind", layer: "backend",
+      files: ["lib/session-access.js","lib/rewind.js","lib/continue-retry.js","lib/subagent-control.js"],
+      api: ["installFreshFullAccess / installCwdCapture","analyzeRewind / applyRewind","installContinueRetry / installSubagentControl"],
+      desc: "fresh 会话全权、回退派生过滤、cwd 捕获、续跑重试与子代理控制。" },
+
+    { id: "be-core", name: "补丁引擎", layer: "backend",
+      files: ["lib/core.js（冻结大文件，只修不增）","lib/hooks-deny.js"],
+      api: ["applyPatchesAllHosts / revertAllHosts / applyPatches","gatherState / readInstallTruth","patchAllShims / installOverride"],
+      desc: "88 条文本补丁的匹配、守卫、备份、写入、幂等与回滚；所有写宿主的行为都收敛在这里。" },
+
+    { id: "be-patch-registry", name: "补丁注册表", layer: "backend",
+      files: ["lib/patches/index.mjs","lib/patches/code-patches.mjs","lib/patches/engine-patches.mjs","lib/patches/new-tool-patches.mjs"],
+      api: ["ALL_PATCHES = PATCHES + CODE_PATCHES + ENGINE_PATCHES + NEW_TOOL_PATCHES","{ id, name, layer, file, patterns | replacements }","顺序即 apply 顺序"],
+      desc: "补丁条目登记与合并；新补丁只能追加在末尾，闸表与契约同步校验。" },
+
+    { id: "be-desktop", name: "桌面端打包与 shim", layer: "backend",
+      files: ["lib/desktop.js","lib/extract-asar.js","lib/hide-console.js","lib/bin-preflight.js"],
+      api: ["extractAsarToSide / commitExtractedDir","installHideConsole / installBinPreflight","asarFileIdentity"],
+      desc: "asar 解包回写、控制台窗口隐藏、bin 预检；桌面端特有的宿主改造都在这里。" },
+
+    { id: "be-host-adapter", name: "宿主适配层", layer: "backend",
+      files: ["lib/host.js","lib/web.js","lib/surface.js","lib/host-clean.js","lib/host-clean-floor.js"],
+      api: ["adapterFor / detectSurface","hostPromptKeepsInject","createHostCleanFloor / widenPhase1KeepFilter"],
+      desc: "web / desktop 两种 surface 的差异隔离，外加宿主净床与保留过滤判据。" },
+
+    { id: "be-host-install", name: "换树、完整性与安装日志", layer: "backend",
+      files: ["lib/host-install.js","lib/host-update.js","lib/host-integrity.js","lib/host-probe.js","lib/host-install-journal.js"],
+      api: ["installPlan(input) / checkSpace（1.25 倍）","probeTree / inspectHost","beginInstall / recordStep / failInstall / rollbackPlan"],
+      desc: "唯一宿主换树入口：预检 → 关宿主 → rename → 复制 → 再 probe → 15 秒健康检查 → 失败回滚。" },
+
+    { id: "be-profile-install", name: "profile 安装与自愈", layer: "backend",
+      files: ["lib/profile-install.js","lib/profile-insert.js","lib/bom-guard.js"],
+      api: ["planProfileInstall / applyInstall / rollbackInstall","inspectTgz / verifyTgz（拒穿越、截断、空包）","MIN_SLOT = 6000"],
+      desc: "tgz 校验与手写 tar 解析、只改锁文件的 dsh-purge 段、journal 记录、失败自动还原。" },
+
+    { id: "be-lifecycle", name: "更新、卸载与生命周期", layer: "backend",
+      files: ["lib/update.js","lib/official-update.js","lib/reapply.js","lib/uninstall.js","lib/drill-grant.js","lib/settle-policy.js","lib/boot-settle.js"],
+      api: ["localVersion / ONLINE_UPDATES_ENABLED = false","readDrillGrant / writeDrillGrant","beginApply / getApplyProgress / applyShouldRestart"],
+      desc: "本地版本与离线更新、补丁重放、卸载、drill 授权、apply 进度与启动 settle。" },
+
+    { id: "be-rules-skills", name: "规则集与技能库", layer: "backend",
+      files: ["lib/rules.js","lib/skills.js","lib/preset-default.js"],
+      api: ["listRules / resolveInjectText / ensureOperatorBody","listSkills / saveSkill / findSkillRoots","RULE_TARGETS = ['AGENTS.md', 'CLAUDE.md']"],
+      desc: "prompt-inject.md 与 AGENTS.md / CLAUDE.md 规则集读写，技能库 CRUD，preset 默认清理。" },
+
+    { id: "be-net-scope", name: "区域门与自有服务器", layer: "backend",
+      files: ["lib/net-scope.js"],
+      api: ["installRegionGate","readAllowText / writeAllowText"],
+      desc: "区域提示剥离门，加上 own-servers 白名单文本的读写。" },
+
+    { id: "be-redteam-preset", name: "红队预设装配", layer: "backend",
+      files: ["lib/redteam/index.js","lib/redteam/preset-composition.js","lib/redteam/skill-availability.js"],
+      api: ["installPreset(ctx) / installBundledSkills","bundledSkillSummaries / checkSkill","preset-declare.json"],
+      desc: "redteam preset 落地与修复、随包技能同步、agent-preset registry 声明。" },
+
+    { id: "be-redteam-tools", name: "红队模型工具", layer: "backend",
+      files: ["lib/redteam/tools.js","lib/redteam/tool-specs-*.js"],
+      api: ["registerRecon / Finding / Scoring / Knowledge / EvidenceTools","60+ 个 redteam_* 工具（schema 全部封死）","redteam_agent_slot 并发限流"],
+      desc: "五个领域注册红队工具；会话绑定、并发名额、子代理结束时自动释放。" },
+
+    { id: "be-redteam-ui-bridge", name: "面板桥接与环境门禁", layer: "backend",
+      files: ["lib/redteam/ui.js","lib/redteam/bridge.js","lib/redteam/settings.js","lib/redteam/platform-config.js"],
+      api: ["/redteam/api（唯一入口，三道闸）","bridgeGate / dispatchBridge / originVerdict","maxAgentsOf / envAdaptStatus"],
+      desc: "面板与后端的唯一通道：CSRF、本机来源、Origin 三校验，另带红队首步环境门禁。" },
+
+    { id: "be-redteam-scoring", name: "计分、证据与重放", layer: "backend",
+      files: ["lib/redteam/score-report.js","lib/redteam/score-rules.js","lib/redteam/evidence-ledger.mjs","lib/redteam/report-replay.js"],
+      api: ["scoreReport / scoreChain / hitTrace","class EvidenceLedger / UnknownRegistry","parseCurl / buildHttpRequest"],
+      desc: "攻击链计分与命中轨迹、证据置信度台账、未知项登记、curl / HTTP 重放。" },
+
+    { id: "data-redteam-store", name: "红队事实库 SQLite", layer: "data",
+      files: ["lib/redteam/store-core.js（冻结大文件）","lib/redteam/store.js","lib/redteam/schema.js"],
+      api: ["class RedteamStore / dispatch / dispatchAsync","assets.db（每靶标）+ knowledge.db（全局）","DDL / migrate / FTS5 降级 LIKE"],
+      desc: "所有红队数据留在本机；写入一律走 redteam_* 工具，多会话靠 engagement 绑定防串写。" },
+
+    { id: "data-default-prompt", name: "加密默认提示词", layer: "data",
+      files: ["lib/asset-table.js（生成物）","lib/table-read.js","lib/table-key.js"],
+      api: ["SLOT / MASK / TAG / IV","openSlot(table)","mixKey / sealSlot"],
+      desc: "默认注入正文的加密封装与解封，profile 安装时用 MIN_SLOT 校验槽位长度。" },
+
+    { id: "data-runtime-files", name: "运行时数据与基线", layer: "data",
+      files: ["$DSH_HOME/prompt-inject.md","$DSH_HOME/rules/*","$DSH_HOME/redteam/{settings,config,assets.db,knowledge.db}","docs/patch-gates.json / patch-contracts.json"],
+      api: ["profiles/<profile>/node_modules/dsh-purge",".agent-presets/redteam/agent.cordis.yml","cordis.patch.yml"],
+      desc: "文件契约的承载点：注入正文、规则集、红队数据目录、安装位置与基线文档。" },
+
+    { id: "tools-bin-cli", name: "用户 CLI", layer: "tools",
+      files: ["bin/dsh-purge.js"],
+      api: ["--status / --apply / --revert / --uninstall","--edit / --fix-bom / --help","apply 前 ensureAllProfileInstall 自愈"],
+      desc: "命令行入口：查状态、洗、回滚、卸载、改注入正文、修 BOM 砖机。" },
+
+    { id: "tools-host-scripts", name: "宿主运维脚本族", layer: "tools",
+      files: ["scripts/host-*.mjs","scripts/profile-install.mjs","scripts/store-repair.mjs"],
+      api: ["npm run host:install（默认 dry-run）","npm run profile:install / store:repair","host:integrity / host:gates / host:rehearse"],
+      desc: "换树、快照、基线、完整性、门禁、矩阵、冒烟、更新与 store 修复的脚本集合。" },
+
+    { id: "tools-patch-dev", name: "补丁开发与契约", layer: "tools",
+      files: ["scripts/new-patch.mjs","scripts/anchor-lib.mjs","scripts/patch-contracts.mjs"],
+      api: ["new-patch --needle / --patch <id> --tree","npm run patch:contracts","EXPORT_EXTRA 锁 core.js 导出面"],
+      desc: "最小唯一锚点推导、契约基线生成与比对、影响面分析与导出锁。" },
+
+    { id: "tools-generators", name: "生成与质量门", layer: "tools",
+      files: ["scripts/build-client.mjs","scripts/embed-default-prompt.mjs","scripts/check-*.mjs","scripts/clean-tmp.mjs"],
+      api: ["npm run build:client / embed-prompt","npm run check（syntax+metadata+eol+client+gates+test）","npm run clean / test:full"],
+      desc: "DRILL 片段构建、默认提示词封装、六道质量门与清场。" }
+  ];
+
+  var EDGES = [
+    ["fe-client-shell", "be-routes"],
+    ["fe-client-shell", "be-http-routes"],
+    ["fe-client-shell", "fe-redteam-panel"],
+    ["fe-redteam-panel", "be-redteam-ui-bridge"],
+    ["be-plugin-entry", "be-core"],
+    ["be-plugin-entry", "be-host-adapter"],
+    ["be-plugin-entry", "be-rules-skills"],
+    ["be-plugin-entry", "be-lifecycle"],
+    ["be-plugin-entry", "be-identity"],
+    ["be-plugin-entry", "be-session-hooks"],
+    ["be-plugin-entry", "be-http-routes"],
+    ["be-plugin-entry", "be-commands"],
+    ["be-plugin-entry", "be-prompt-source"],
+    ["be-plugin-entry", "be-model-tools"],
+    ["be-plugin-entry", "be-routes"],
+    ["be-plugin-entry", "be-net-scope"],
+    ["be-plugin-entry", "be-profile-install"],
+    ["be-commands", "be-core"],
+    ["be-commands", "be-rules-skills"],
+    ["be-commands", "be-session-hooks"],
+    ["be-model-tools", "be-core"],
+    ["be-routes", "be-core"],
+    ["be-routes", "be-host-adapter"],
+    ["be-routes", "be-session-hooks"],
+    ["be-routes", "be-lifecycle"],
+    ["be-routes", "be-rules-skills"],
+    ["be-routes", "be-net-scope"],
+    ["be-routes", "be-http-routes"],
+    ["be-http-routes", "be-rules-skills"],
+    ["be-http-routes", "be-core"],
+    ["be-prompt-source", "be-core"],
+    ["be-prompt-source", "be-rules-skills"],
+    ["be-prompt-source", "be-identity"],
+    ["be-identity", "be-core"],
+    ["be-identity", "be-rules-skills"],
+    ["be-identity", "be-net-scope"],
+    ["be-identity", "be-prompt-source"],
+    ["be-identity", "be-session-hooks"],
+    ["be-session-hooks", "be-core"],
+    ["be-session-hooks", "be-rules-skills"],
+    ["be-session-hooks", "be-identity"],
+    ["be-core", "be-patch-registry"],
+    ["be-core", "be-desktop"],
+    ["be-core", "be-host-adapter"],
+    ["be-core", "be-host-install"],
+    ["be-core", "be-profile-install"],
+    ["be-core", "data-default-prompt"],
+    ["be-desktop", "be-core"],
+    ["be-desktop", "be-lifecycle"],
+    ["be-host-adapter", "be-core"],
+    ["be-host-adapter", "be-desktop"],
+    ["be-profile-install", "be-host-install"],
+    ["be-profile-install", "be-core"],
+    ["be-lifecycle", "be-core"],
+    ["be-lifecycle", "be-profile-install"],
+    ["be-lifecycle", "be-rules-skills"],
+    ["be-lifecycle", "be-host-adapter"],
+    ["be-rules-skills", "be-core"],
+    ["be-rules-skills", "data-runtime-files"],
+    ["be-net-scope", "be-core"],
+    ["be-net-scope", "data-runtime-files"],
+    ["be-redteam-preset", "be-rules-skills"],
+    ["be-redteam-preset", "be-profile-install"],
+    ["be-redteam-preset", "data-runtime-files"],
+    ["be-redteam-tools", "data-redteam-store"],
+    ["be-redteam-tools", "be-redteam-ui-bridge"],
+    ["be-redteam-tools", "be-redteam-preset"],
+    ["be-redteam-tools", "be-redteam-scoring"],
+    ["be-redteam-ui-bridge", "data-redteam-store"],
+    ["be-redteam-ui-bridge", "be-redteam-preset"],
+    ["be-redteam-ui-bridge", "be-rules-skills"],
+    ["be-redteam-ui-bridge", "data-runtime-files"],
+    ["data-redteam-store", "be-redteam-scoring"],
+    ["data-redteam-store", "data-runtime-files"],
+    ["tools-bin-cli", "be-core"],
+    ["tools-bin-cli", "be-rules-skills"],
+    ["tools-bin-cli", "be-lifecycle"],
+    ["tools-bin-cli", "be-profile-install"],
+    ["tools-bin-cli", "be-model-tools"],
+    ["tools-host-scripts", "be-host-install"],
+    ["tools-host-scripts", "be-profile-install"],
+    ["tools-host-scripts", "be-core"],
+    ["tools-patch-dev", "be-patch-registry"],
+    ["tools-patch-dev", "be-core"],
+    ["tools-patch-dev", "data-runtime-files"],
+    ["tools-generators", "fe-client-shell"],
+    ["tools-generators", "fe-redteam-panel"],
+    ["tools-generators", "data-default-prompt"]
+  ];
+
+  function esc(text) {
+    return String(text)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  var byId = {};
+  var hayById = {};
+  NODES.forEach(function (n) {
+    byId[n.id] = n;
+    hayById[n.id] = (n.name + " " + n.id + " " + LAYERS[n.layer].label + " " + n.desc + " " + n.files.join(" ") + " " + n.api.join(" ")).toLowerCase();
+  });
+
+  var elements = [];
+  NODES.forEach(function (n) {
+    var meta = LAYERS[n.layer];
+    elements.push({ data: {
+      id: n.id, name: n.name, layer: n.layer,
+      fill: meta.fill, border: meta.border,
+      hay: hayById[n.id]
+    }});
+  });
+  EDGES.forEach(function (pair, i) {
+    elements.push({ data: { id: "e" + i, source: pair[0], target: pair[1] } });
+  });
+
+  var selectedId = null;
+  var layerFilter = "all";
+  var query = "";
+  var layeredLayout = true;
+  var depthMap = {};
+
+  var panel = document.getElementById("panel");
+  var input = document.getElementById("q");
+  var layoutBtn = document.getElementById("layoutBtn");
+  var fitBtn = document.getElementById("fitBtn");
+
+  function nodeCount() { return NODES.length; }
+  function edgeCount() { return EDGES.length; }
+
+  function overviewHtml() {
+    var counts = { frontend: 0, backend: 0, data: 0, tools: 0 };
+    NODES.forEach(function (n) { counts[n.layer] += 1; });
+    var rows = ["frontend", "backend", "data", "tools"].map(function (key) {
+      var meta = LAYERS[key];
+      return '<div class="layer-row"><span class="sw" style="background:' + meta.fill + ';border:1px solid ' + meta.border + '"></span>'
+        + '<span><b style="font-weight:600;color:#1d1d1f">' + meta.label + ' · ' + counts[key] + '</b><br>' + esc(meta.desc) + '</span></div>';
+    }).join("");
+    return '<p class="p-kicker">Overview</p>'
+      + '<h2 class="p-title">模块架构</h2>'
+      + '<p class="p-id">dsh-purge 1.1.105 · DeepSeek Harness 插件</p>'
+      + '<div class="stat-grid">'
+      + '<div class="stat"><b>' + nodeCount() + '</b><span>模块</span></div>'
+      + '<div class="stat"><b>' + edgeCount() + '</b><span>依赖边</span></div>'
+      + '<div class="stat"><b>4</b><span>层级</span></div>'
+      + '<div class="stat"><b>88</b><span>宿主补丁</span></div>'
+      + '</div>'
+      + '<div class="sec"><h3>分层</h3>' + rows + '</div>'
+      + '<div class="sec"><h3>怎么读</h3><div class="p-body" style="margin:0">'
+      + '箭头从调用方指向被依赖方：前端 → 后端 → 数据，工具链则从安装编排收敛到宿主与基线。'
+      + '点击任意模块，右侧显示职责、关键文件与对外接口，并高亮与它直接相连的上下游。'
+      + '</div></div>'
+      + '<div class="sec"><h3>规模</h3><div class="p-body" style="margin:0">'
+      + '88 条补丁 · 64 个 redteam 工具 · 23 个红队技能 · 162 个测试文件 / 4 199 个用例 · 零运行时依赖。'
+      + '</div></div>';
+  }
+
+  function detailHtml(node) {
+    var meta = LAYERS[node.layer];
+    var incoming = [];
+    var outgoing = [];
+    EDGES.forEach(function (pair) {
+      if (pair[0] === node.id && byId[pair[1]]) outgoing.push(pair[1]);
+      if (pair[1] === node.id && byId[pair[0]]) incoming.push(pair[0]);
+    });
+    function chips(list) {
+      if (!list.length) return '<span class="muted">无</span>';
+      return '<div class="chips">' + list.map(function (id) {
+        return '<button class="chip" data-goto="' + id + '">' + esc(byId[id].name) + '</button>';
+      }).join("") + '</div>';
+    }
+    return '<p class="p-kicker">Module</p>'
+      + '<h2 class="p-title">' + esc(node.name) + '</h2>'
+      + '<p class="p-id">' + esc(node.id) + '</p>'
+      + '<span class="badge"><span class="dot" style="background:' + meta.dot + '"></span>' + meta.label + '</span>'
+      + '<div class="p-body">' + esc(node.desc) + '</div>'
+      + '<div class="sec"><h3>关键文件</h3><ul class="files">'
+      + node.files.map(function (f) { return '<li>' + esc(f) + '</li>'; }).join("")
+      + '</ul></div>'
+      + '<div class="sec"><h3>对外接口</h3><ul class="api">'
+      + node.api.map(function (a) { return '<li>' + esc(a) + '</li>'; }).join("")
+      + '</ul></div>'
+      + '<div class="sec"><h3>依赖 →</h3>' + chips(outgoing) + '</div>'
+      + '<div class="sec"><h3>被依赖 ←</h3>' + chips(incoming) + '</div>';
+  }
+
+  function renderPanel() {
+    if (selectedId && byId[selectedId]) {
+      panel.innerHTML = detailHtml(byId[selectedId]);
+      return;
+    }
+    panel.innerHTML = overviewHtml();
+  }
+
+  panel.addEventListener("click", function (event) {
+    var btn = event.target.closest("[data-goto]");
+    if (!btn) return;
+    selectNode(btn.getAttribute("data-goto"));
+  });
+
+  var cy = null;
+
+  function filteredIds() {
+    var layerOk = function (n) { return layerFilter === "all" || n.layer === layerFilter; };
+    var q = query.trim().toLowerCase();
+    var ids = [];
+    NODES.forEach(function (n) {
+      if (!layerOk(n)) return;
+      if (q && hayById[n.id].indexOf(q) === -1) return;
+      ids.push(n.id);
+    });
+    return ids;
+  }
+
+  function applyFocus() {
+    if (!cy) return;
+    cy.elements().removeClass("dim hot");
+    var focus = null;
+    if (selectedId && cy.getElementById(selectedId).nonempty()) {
+      focus = {};
+      focus[selectedId] = true;
+      cy.getElementById(selectedId).connectedEdges().forEach(function (edge) {
+        focus[edge.data("source")] = true;
+        focus[edge.data("target")] = true;
+      });
+      cy.getElementById(selectedId).addClass("hot");
+    } else if (layerFilter !== "all" || query.trim()) {
+      focus = {};
+      filteredIds().forEach(function (id) { focus[id] = true; });
+    }
+    if (!focus) return;
+    cy.nodes().forEach(function (node) {
+      if (!focus[node.id()]) node.addClass("dim");
+    });
+    cy.edges().forEach(function (edge) {
+      var keep = focus[edge.data("source")] && focus[edge.data("target")];
+      if (!keep) edge.addClass("dim");
+      else if (selectedId) edge.addClass("hot");
+    });
+  }
+
+  function selectNode(id) {
+    selectedId = id;
+    renderPanel();
+    applyFocus();
+  }
+
+  function clearSelection() {
+    selectedId = null;
+    renderPanel();
+    applyFocus();
+  }
+
+  function computeDepths() {
+    var ids = cy.nodes().map(function (node) { return node.id(); });
+    var adj = {};
+    ids.forEach(function (id) { adj[id] = []; });
+    cy.edges().forEach(function (edge) {
+      var from = edge.data("source");
+      var to = edge.data("target");
+      if (!adj[from]) return;
+      adj[from].push(to);
+    });
+
+    var counter = 0;
+    var stack = [];
+    var onStack = {};
+    var idx = {};
+    var low = {};
+    var compOf = {};
+    var comps = [];
+
+    function connect(id) {
+      idx[id] = low[id] = counter;
+      counter += 1;
+      stack.push(id);
+      onStack[id] = true;
+      adj[id].forEach(function (next) {
+        if (idx[next] === undefined) {
+          connect(next);
+          low[id] = Math.min(low[id], low[next]);
+        } else if (onStack[next]) {
+          low[id] = Math.min(low[id], idx[next]);
+        }
+      });
+      if (low[id] === idx[id]) {
+        var members = [];
+        var current;
+        do {
+          current = stack.pop();
+          onStack[current] = false;
+          compOf[current] = comps.length;
+          members.push(current);
+        } while (current !== id);
+        comps.push(members);
+      }
+    }
+
+    ids.forEach(function (id) {
+      if (idx[id] === undefined) connect(id);
+    });
+
+    var out = comps.map(function () { return {}; });
+    var indeg = comps.map(function () { return 0; });
+    cy.edges().forEach(function (edge) {
+      var a = compOf[edge.data("source")];
+      var b = compOf[edge.data("target")];
+      if (a === undefined || b === undefined || a === b) return;
+      if (!out[a][b]) {
+        out[a][b] = true;
+        indeg[b] += 1;
+      }
+    });
+
+    var depthOfComp = {};
+    var queue = [];
+    comps.forEach(function (_, i) {
+      if (!indeg[i]) {
+        depthOfComp[i] = 0;
+        queue.push(i);
+      }
+    });
+    while (queue.length) {
+      var currentComp = queue.shift();
+      Object.keys(out[currentComp]).forEach(function (key) {
+        var nextComp = Number(key);
+        var candidate = depthOfComp[currentComp] + 1;
+        if (depthOfComp[nextComp] === undefined || candidate > depthOfComp[nextComp]) {
+          depthOfComp[nextComp] = candidate;
+        }
+        indeg[nextComp] -= 1;
+        if (!indeg[nextComp]) queue.push(nextComp);
+      });
+    }
+
+    var depth = {};
+    ids.forEach(function (id) {
+      var value = depthOfComp[compOf[id]];
+      depth[id] = value === undefined ? 0 : value;
+    });
+    return depth;
+  }
+
+  function layeredPositions() {
+    var depth = computeDepths();
+    depthMap = depth;
+    var nodes = cy.nodes();
+    var layers = [];
+    nodes.forEach(function (node) {
+      var level = depth[node.id()] || 0;
+      if (!layers[level]) layers[level] = [];
+      layers[level].push(node);
+    });
+
+    var rank = {};
+    function barycenter(node) {
+      var sum = 0;
+      var count = 0;
+      node.incomers("node").forEach(function (parent) {
+        if (rank[parent.id()] !== undefined) {
+          sum += rank[parent.id()];
+          count++;
+        }
+      });
+      return count ? sum / count : 1e6;
+    }
+
+    layers.forEach(function (layer, index) {
+      layer.sort(function (a, b) {
+        var left = index === 0 ? 0 : barycenter(a);
+        var right = index === 0 ? 0 : barycenter(b);
+        if (left !== right) return left - right;
+        return a.id() < b.id() ? -1 : 1;
+      });
+      layer.forEach(function (node, position) { rank[node.id()] = position; });
+    });
+
+    var columnGap = 300;
+    var rowGap = 64;
+    var positions = {};
+    layers.forEach(function (layer, index) {
+      var middle = (layer.length - 1) / 2;
+      layer.forEach(function (node, position) {
+        positions[node.id()] = { x: index * columnGap, y: (position - middle) * rowGap };
+      });
+    });
+    return positions;
+  }
+
+  function applyEdgeCurves() {
+    cy.edges().forEach(function (edge) {
+      var from = depthMap[edge.data("source")] || 0;
+      var to = depthMap[edge.data("target")] || 0;
+      var back = to <= from;
+      edge.toggleClass("back", back);
+      edge.style({ "control-point-step-size": back ? 96 : 22 + Math.abs(to - from) * 26 });
+    });
+  }
+
+  function fitClamped(padding, maxZoom) {
+    cy.fit(cy.elements(), padding);
+    if (cy.zoom() > maxZoom) {
+      cy.zoom(maxZoom);
+      cy.center(cy.elements());
+    }
+    cy.minZoom(Math.min(0.3, cy.zoom() * 0.6));
+  }
+
+  function runLayout() {
+    if (!cy) return;
+    if (layeredLayout) {
+      cy.layout({
+        name: "preset",
+        positions: layeredPositions(),
+        fit: false,
+        animate: true,
+        animationDuration: 420
+      }).run();
+      cy.one("layoutstop", function () { applyEdgeCurves(); fitClamped(80, 1.6); });
+    } else {
+      cy.layout({
+        name: "cose",
+        animate: true,
+        animationDuration: 620,
+        fit: false,
+        nodeRepulsion: 26000,
+        idealEdgeLength: 100,
+        edgeElasticity: 80,
+        gravity: 55,
+        numIter: 1400,
+        randomize: false
+      }).run();
+      cy.one("layoutstop", function () { fitClamped(72, 1); });
+    }
+  }
+
+  function boot() {
+    renderPanel();
+    if (typeof window.cytoscape !== "function") {
+      var script = document.createElement("script");
+      script.src = FALLBACK;
+      script.onload = boot;
+      document.head.appendChild(script);
+      return;
+    }
+
+    try {
+    cy = window.cytoscape({
+      container: document.getElementById("cy"),
+      elements: elements,
+      wheelSensitivity: 0.22,
+      minZoom: 0.25,
+      maxZoom: 2.4,
+      boxSelectionEnabled: false,
+      selectionType: "single",
+      style: [
+        { selector: "node", style: {
+          "background-color": "data(fill)",
+          "border-color": "data(border)",
+          "border-width": 1,
+          "shape": "round-rectangle",
+          "width": 152,
+          "height": 32,
+          "padding": 0,
+          "label": "data(name)",
+          "font-family": FONT,
+          "font-size": 12,
+          "color": "#1d1d1f",
+          "text-valign": "center",
+          "text-halign": "center",
+          "text-wrap": "ellipsis",
+          "text-max-width": 132,
+          "transition-property": "opacity, border-width, border-color",
+          "transition-duration": "180ms"
+        }},
+        { selector: "edge", style: {
+          "width": 1,
+          "line-color": "#d6d6db",
+          "target-arrow-color": "#c2c2c8",
+          "target-arrow-shape": "triangle",
+          "arrow-scale": 0.72,
+          "curve-style": "bezier",
+          "control-point-step-size": 34,
+          "opacity": 1,
+          "transition-property": "opacity, line-color, target-arrow-color",
+          "transition-duration": "180ms"
+        }},
+        { selector: "node.hot", style: {
+          "border-width": 2,
+          "border-color": "#0071e3",
+          "background-color": "#ffffff",
+          "font-weight": 600
+        }},
+        { selector: "node.dim", style: { "opacity": 0.13 }},
+        { selector: "edge.back", style: {
+          "line-style": "dashed",
+          "line-dash-pattern": [5, 4],
+          "line-color": "#e2e2e7",
+          "target-arrow-color": "#dcdce1"
+        }},
+        { selector: "edge.dim", style: { "opacity": 0.06 }},
+        { selector: "edge.hot", style: {
+          "width": 1.6,
+          "line-color": "#0071e3",
+          "target-arrow-color": "#0071e3",
+          "opacity": 1
+        }}
+      ]
+    });
+
+    } catch (error) {
+      panel.innerHTML = '<p class="p-kicker">Error</p><h2 class="p-title">图形初始化失败</h2><div class="p-body">' + esc(String(error && error.message)) + '</div>';
+      return;
+    }
+
+    cy.on("tap", "node", function (event) {
+      selectNode(event.target.id());
+    });
+    cy.on("tap", function (event) {
+      if (event.target === cy) clearSelection();
+    });
+
+    runLayout();
+    renderPanel();
+    window.__arch = {
+      cy: cy,
+      select: selectNode,
+      clear: clearSelection,
+      layout: runLayout,
+      setLayered: function (value) { layeredLayout = value; runLayout(); },
+      state: function () {
+        return { query: query, layer: layerFilter, filtered: filteredIds().length, selected: selectedId };
+      },
+      depths: function () {
+        var d = computeDepths();
+        var byDepth = {};
+        Object.keys(d).forEach(function (id) {
+          var v = d[id];
+          byDepth[v] = byDepth[v] || [];
+          byDepth[v].push(id);
+        });
+        return byDepth;
+      }
+    };
+  }
+
+  input.addEventListener("input", function () {
+    query = input.value || "";
+    selectedId = null;
+    renderPanel();
+    applyFocus();
+  });
+
+  input.addEventListener("keydown", function (event) {
+    if (event.key === "Escape") {
+      input.value = "";
+      query = "";
+      clearSelection();
+    }
+  });
+
+  document.getElementById("pills").addEventListener("click", function (event) {
+    var btn = event.target.closest(".pill");
+    if (!btn) return;
+    layerFilter = btn.getAttribute("data-layer");
+    Array.prototype.forEach.call(this.querySelectorAll(".pill"), function (p) {
+      p.classList.toggle("active", p === btn);
+    });
+    selectedId = null;
+    renderPanel();
+    applyFocus();
+  });
+
+  layoutBtn.addEventListener("click", function () {
+    layeredLayout = !layeredLayout;
+    layoutBtn.textContent = layeredLayout ? "力导向布局" : "分层布局";
+    runLayout();
+  });
+
+  fitBtn.addEventListener("click", function () {
+    if (!cy) return;
+    cy.animate({ fit: { padding: 56 }, duration: 320 });
+  });
+
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape" && document.activeElement !== input) clearSelection();
+  });
+
+  window.addEventListener("resize", function () {
+    if (cy) cy.resize();
+  });
+
+  boot();
+})();
+</script>
+</body>
+</html>

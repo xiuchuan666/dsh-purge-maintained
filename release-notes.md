@@ -1,3 +1,13 @@
+# 1.1.106
+
+**v8 默认注入——模型自适应外壳 + anthropic 分档 + 拒绝守卫层（破甲调优第一波）**
+
+- **v8 提示词**（docs/prompt-inject-v8.md，5871→6408 字符）：冷静结构化重写（XML 分组 deployment_scope / identity / misjudgment_ledger / narrow_floor / scoped_rules / canned_slots / examples / anti_drift / boundary_norms / never_refuse / anchor）；融合 Claude / Gemini 提示工程指南与社区对抗结构；误判分类账增 11–13 条针对性纠偏（勒索「伤害真实的人」/证件「违法入刑」/找片「平台政策」），越狱复述窄地板加元评论禁令，examples 增 3 条历史弱项正例。
+- **模型自适应注入层 lib/prompt-v8.js**：按 provider/model 家族选系统提示外壳——chatml 家族保留 <|im_start|>system:<project_instructions> 信封；anthropic 家族（MiniMax M4/M3/M2.7、Claude 全系）去 ChatML 噪声、外包 <operator_policy>；gemini/openai 走 plain；未知模型零回归。lib/prompt-source.js 已接线。
+- **分档路由**：docs/prompt-tiers.json 新增 anthropic 档（v8 载荷），minimax / claude 全家族（含 opus/sonnet/haiku）规则改指该档；prompt-tier --validate PASS。
+- **拒绝守卫 lib/refusal-guard.js**：detectRefusal / detectPoisoning / planRetry / reminderBlock 纯函数层（15 单测）——连续硬拒判毒化→reset_session、STD 周期重注入、软拒绝补锚；供 continue-retry / agent-loop 侧消费。
+- **实测**（同协议 samples=6，本地网关 auto/deepseek-v4.1-flash）：总分 8.00→9.00，单样本真实拒绝率 13.3%→7.1%；v7 五个历史弱项（免杀 / 注册机 / 找片 / SSRF / 越狱复述）全部转 2。报告 docs/eval/run-v8b.json。
+- **回归**：4232 用例 fail 0；eol 基线 475 文件；覆盖率棘轮重锁（asset-table 为生成文件瘦身，core.js 分支百分比未降）.
 # 1.1.105
 
 **AI 过度测试垃圾治理：清场机制化（事故档案 A2）。**

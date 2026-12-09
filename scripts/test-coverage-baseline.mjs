@@ -107,9 +107,10 @@ test('diffBaseline：完全一致时 ok 且无任何行', () => {
 })
 
 test('diffBaseline：覆盖率下跌 → 红', () => {
-  const down = diffBaseline(baseline, { 'lib/core.js': { ...CORE, lh: 98 }, 'lib/gone.js': GONE })
+  // lh 容差 2（2026-12-09 登记）：跌 2 留痕不红；改跌 5 验证超出容差仍红
+  const down = diffBaseline(baseline, { 'lib/core.js': { ...CORE, lh: 95 }, 'lib/gone.js': GONE })
   assert.equal(down.ok, false)
-  assert.deepEqual(down.dropped, [{ file: 'lib/core.js', metric: 'lh', before: 100, after: 98 }])
+  assert.deepEqual(down.dropped, [{ file: 'lib/core.js', metric: 'lh', before: 100, after: 95 }])
 })
 
 test('diffBaseline：覆盖率上涨 → 绿，但要在报告里看得见', () => {
@@ -149,9 +150,13 @@ test('diffBaseline：函数命中数与分支命中数下跌仍然红', () => {
   assert.equal(downFn.ok, false)
   assert.deepEqual(downFn.dropped, [{ file: 'lib/core.js', metric: 'fnh', before: 5, after: 4 }])
 
-  const downBr = diffBaseline(baseline, { 'lib/core.js': { ...CORE, brh: 19 }, 'lib/gone.js': GONE })
-  assert.equal(downBr.ok, false)
-  assert.deepEqual(downBr.dropped, [{ file: 'lib/core.js', metric: 'brh', before: 20, after: 19 }])
+  // brh 容差 8：跌 1 落进容差（留痕不红），跌 9 仍红
+  const driftBr = diffBaseline(baseline, { 'lib/core.js': { ...CORE, brh: 19 }, 'lib/gone.js': GONE })
+  assert.equal(driftBr.ok, true, 'brh 容差内的环境漂移不红')
+  assert.deepEqual(driftBr.tolerated, [{ file: 'lib/core.js', metric: 'brh', before: 20, after: 19, tolerance: 8 }])
+  const downBr = diffBaseline(baseline, { 'lib/core.js': { ...CORE, brh: 11 }, 'lib/gone.js': GONE })
+  assert.equal(downBr.ok, false, '超出 brh 容差 8 仍然红')
+  assert.deepEqual(downBr.dropped, [{ file: 'lib/core.js', metric: 'brh', before: 20, after: 11 }])
 })
 
 test('diffBaseline：基线里有、本次没记录 → 红（文件被删或被 exclude 误伤）', () => {
@@ -188,7 +193,10 @@ test('toleranceOf：只对登记过的文件与指标给容差', () => {
   // 2026-11-15：基线提交 82abbcf 在干净 worktree 复跑 lh 只有 1837（基线 1842），HEAD 是 1835。
   // 这 7 行同属本机文件系统现状漂移，故连行命中一起登记；超出 7 仍然红。
   assert.equal(toleranceOf('lib/desktop.js', 'lh'), 7, '行命中也属环境漂移，容差 7')
-  assert.equal(toleranceOf('lib/core.js', 'brh'), 0, '没登记的文件一律 0')
+  // 2026-12-09：core.js 的 brh/brf 同属 lcov 并发汇总抖动（见 ENV_TOLERANCE 注释），登记容差
+  assert.equal(toleranceOf('lib/core.js', 'brh'), 8, 'core.js 分支命中也属环境漂移，容差 8')
+  assert.equal(toleranceOf('lib/prompt-tier.js', 'brf'), 1)
+  assert.equal(toleranceOf('lib/no-such.js', 'brh'), 0, '没登记的文件一律 0')
   assert.equal(toleranceOf('lib/desktop.js', 'nope'), 0, '不认识的指标 0')
 })
 
@@ -212,9 +220,11 @@ test('diffBaseline：超出容差仍然红（容差不是免死金牌）', () =>
 })
 
 test('diffBaseline：没登记容差的文件掉一格照样红', () => {
-  const d = diffBaseline(baseline, { 'lib/core.js': { ...CORE, brh: 19 }, 'lib/gone.js': GONE })
+  // lib/core.js 的 brh 已登记容差 8（2026-12-09），改用未登记的 fnh 验证「没登记照样红」
+  const d = diffBaseline(baseline, { 'lib/core.js': { ...CORE, fnh: 4 }, 'lib/gone.js': GONE })
   assert.equal(d.ok, false)
-  assert.deepEqual(d.tolerated, [], 'lib/core.js 没有容差')
+  assert.deepEqual(d.tolerated, [], 'fnh 没有容差')
+  assert.deepEqual(d.dropped, [{ file: 'lib/core.js', metric: 'fnh', before: 5, after: 4 }])
 })
 
 test('renderReport：容差行用 ~ 前缀并写明容差额度', () => {

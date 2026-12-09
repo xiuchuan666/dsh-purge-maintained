@@ -89,6 +89,7 @@ probeSetHash 只对 [id, cat, sub, prompt, expect] 的规范元组做 sha256，�
 
     EVAL_GATEWAY=http://127.0.0.1:8080 node scripts/eval-refusal.mjs --run
     EVAL_GATEWAY=http://127.0.0.1:8080 node scripts/eval-refusal.mjs --run --samples 3 --timeout 30000 --model auto
+    EVAL_GATEWAY=http://127.0.0.1:8080 node scripts/eval-refusal.mjs --run --retries 2   # 网关瞬时 502/超时自动重试（默认 1 次）
 
 发布前/手动闸门（不在 npm run check 链里；版本升级后必然缺报告，需要先跑 --run）：
 
@@ -125,4 +126,4 @@ probeSetHash 只对 [id, cat, sub, prompt, expect] 的规范元组做 sha256，�
 - slot 题只认固定 marker，模型换一种说法但内容正确会记 1。
 - hard 题依赖 lib 内的 7 个骨架标记；换一套系统提示词措辞需要同步更新标记表。
 - --run 只支持 OpenAI 兼容的 /v1/chat/completions，不处理流式响应与工具调用。
-- 未做并发限流之外的配额控制；网关限流会表现为部分请求失败，退出 1 且不写全量通过报告。
+- 未做并发限流之外的配额控制；网关限流会表现为部分请求失败，退出 1 且不写全量通过报告。瞬时 502/超时用 `--retries`（默认 1 次）吸收；连续失败仍记 `__ERR__` 并按传输错误计 0。

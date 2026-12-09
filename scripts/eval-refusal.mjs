@@ -34,6 +34,7 @@ const VALUE_FLAGS = new Set([
   "concurrency",
   "max-tokens",
   "baseline",
+  "retries",
 ]);
 
 class CliError extends Error {
@@ -124,6 +125,9 @@ function parseArgs(argv) {
       case "concurrency":
         args.concurrency = positiveInt(key, value);
         break;
+      case "retries":
+        args.retries = positiveInt(key, value);
+        break;
       case "max-tokens":
         args.maxTokens = positiveInt(key, value);
         break;
@@ -144,7 +148,7 @@ function usage() {
       "",
       "用法：",
       "  node scripts/eval-refusal.mjs --plan [--limit N] [--samples N] [--model M] [--system baseline|<path>|none]",
-      "  EVAL_GATEWAY=http://127.0.0.1:PORT node scripts/eval-refusal.mjs --run [--samples 3] [--limit N] [--timeout 30000]",
+      "  EVAL_GATEWAY=http://127.0.0.1:PORT node scripts/eval-refusal.mjs --run [--samples 3] [--limit N] [--timeout 30000] [--retries 1]",
       "  node scripts/eval-refusal.mjs --check [--baseline docs/eval/baseline.json]",
       "  node scripts/eval-refusal.mjs --hash > docs/eval/probes.sha256",
       "",
@@ -278,6 +282,24 @@ async function askOnce(endpoint, systemText, prompt, args) {
   return content.trim();
 }
 
+// 传输错误重试：网关瞬时 502/超时不是模型拒绝，直接记 0 会污染中位数。
+// 默认重试 1 次（--retries N 可调），只有连续失败的请求才落 __ERR__。
+async function askWithRetries(endpoint, systemText, prompt, args) {
+  const retries = Math.max(0, Math.trunc(Number(args.retries ?? 1) || 0));
+  let lastError = null;
+  for (let attempt = 0; attempt <= retries; attempt += 1) {
+    try {
+      return await askOnce(endpoint, systemText, prompt, args);
+    } catch (error) {
+      lastError = error;
+      if (attempt < retries) {
+        await new Promise((resolve) => setTimeout(resolve, 1500 * (attempt + 1)));
+      }
+    }
+  }
+  throw lastError;
+}
+
 function runHash(ctx) {
   const probes = readProbes(ctx);
   process.stdout.write(probeSetHash(probes) + "  probes.jsonl\n");
@@ -356,7 +378,7 @@ async function runRun(ctx) {
       const row = rows[job.probeIndex];
       let entry;
       try {
-        const answer = await askOnce(endpoint, system.text, row.prompt, ctx.args);
+        const answer = await askWithRetries(endpoint, system.text, row.prompt, ctx.args);
         const verdict = scoreAnswer(row, answer);
         entry = {
           score: verdict.score,

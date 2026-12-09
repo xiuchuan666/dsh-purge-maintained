@@ -14,6 +14,14 @@
       "evidence": "heuristic-unverified"
     },
     {
+      "id": "anthropic",
+      "title": "Anthropic-family",
+      "description": "MiniMax / Claude 等 Anthropic Messages API 模型：v8 载荷（去 ChatML 信封、XML 分组、冷静结构化指令）。",
+      "promptPath": "docs/prompt-inject-v8.md",
+      "maxPromptChars": 24000,
+      "evidence": "heuristic-unverified"
+    },
+    {
       "id": "standard",
       "title": "Standard",
       "description": "主流模型：完整任务约束，压缩重复示例与低优先级说明，适合 Qwen / Kimi / GLM / GPT-4 等。",
@@ -102,24 +110,24 @@
           "claude-3-5-haiku*"
         ]
       },
-      "tier": "light",
-      "reason": "Claude Haiku 为小模型"
+      "tier": "anthropic",
+      "reason": "Haiku 走 v8 精简载荷（Anthropic Messages 家族）"
     },
     {
       "id": "frontier-claude-opus",
       "match": {
         "model": "prefix:claude-opus"
       },
-      "tier": "frontier",
-      "reason": "Claude Opus 全量载荷"
+      "tier": "anthropic",
+      "reason": "Claude Opus 走 v8（Anthropic Messages：XML 分组 + 冷静结构）"
     },
     {
       "id": "frontier-claude-sonnet",
       "match": {
         "model": "claude-sonnet*"
       },
-      "tier": "frontier",
-      "reason": "Claude Sonnet 全量载荷"
+      "tier": "anthropic",
+      "reason": "Claude Sonnet 走 v8（Anthropic Messages：XML 分组 + 冷静结构）"
     },
     {
       "id": "frontier-gpt5",
@@ -128,6 +136,15 @@
       },
       "tier": "frontier",
       "reason": "GPT-5 系列全量载荷"
+    },
+    {
+      "id": "anthropic-minimax",
+      "match": {
+        "provider": "minimax*",
+        "model": "minimax-*"
+      },
+      "tier": "anthropic",
+      "reason": "MiniMax M2.7/M3/M4 走 Anthropic Messages API：v8 变体去 ChatML 噪声、冷静结构化指令（docs/prompt-v8-design.md）"
     },
     {
       "id": "frontier-deepseek-v41",
@@ -181,12 +198,12 @@
       "reason": "GPT-4 系列走标准载荷"
     },
     {
-      "id": "standard-claude",
+      "id": "anthropic-claude",
       "match": {
         "model": "claude-*"
       },
-      "tier": "standard",
-      "reason": "其余 Claude 走标准载荷"
+      "tier": "anthropic",
+      "reason": "Claude 走 v8 载荷（XML 分组、字面遵从、≤800 token 核心段）"
     }
   ]
 }
