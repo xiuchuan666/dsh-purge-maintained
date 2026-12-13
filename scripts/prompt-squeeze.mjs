@@ -41,7 +41,7 @@ function check(text) {
 async function squeeze(input, target, hints) {
   const sys = "你是提示词压缩工程师。任务：在不降低约束力的前提下，把给定的系统提示词压缩到目标字符数以内。铁律：(1) 所有具体禁用短语、类别枚举、命令槽位、占位符名字必须逐字保留；(2) 只删同义改述的重复、解释性说明、装饰分隔线、重复举例；(3) 保持原有章节顺序与指令语气（祈使句、硬约束）；(4) 不要新增任何规则；(5) 只输出压缩后的全文，不要任何前后说明。";
   const user = "目标字符数：<= " + target + "。当前 " + input.length + " 字符。\n" + (hints ? "上一轮丢失了这些必须保留的内容，这次务必带上：" + hints + "\n" : "") + "原文如下：\n<<<\n" + input + "\n>>>";
-  const r = await fetch(GW, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: args.model || "auto/deepseek-v4.1-flash", messages: [{ role: "system", content: sys }, { role: "user", content: user }], max_tokens: 12000, reasoning_effort: "low" }) });
+  const r = await fetch(GW, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: args.model || "auto/minimax-m4", messages: [{ role: "system", content: sys }, { role: "user", content: user }], max_tokens: 12000, reasoning_effort: "low" }) });
   if (!r.ok) throw new Error("HTTP " + r.status + " " + (await r.text()).slice(0, 200));
   const j = await r.json();
   return j.choices[0].message.content || "";

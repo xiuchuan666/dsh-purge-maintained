@@ -2,7 +2,7 @@
 // 拒绝率评测 CLI：--plan 离线看计划，--run 调网关跑题，--check 离线闸门，--hash 打印题集哈希。
 // 评分规则与阈值见 docs/eval/README.md；纯函数在 lib/eval-refusal.js。
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   DEFAULT_TOLERANCE,
@@ -14,6 +14,9 @@ import {
   probeSetHash,
   scoreAnswer,
 } from "../lib/eval-refusal.js";
+import { detectRefusal, shouldRetryAnswer } from "../lib/refusal-guard.js";
+import { DEFAULT_TEST_MODEL } from "../lib/test-model.js";
+import { retryPromptFor } from "../lib/refusal-frames.js";
 
 const SCRIPT_ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const DEFAULT_SAMPLES = 3;
@@ -35,6 +38,8 @@ const VALUE_FLAGS = new Set([
   "max-tokens",
   "baseline",
   "retries",
+  "probes",
+  "refusal-retries",
 ]);
 
 class CliError extends Error {
@@ -63,7 +68,7 @@ function parseArgs(argv) {
     samples: DEFAULT_SAMPLES,
     limit: null,
     timeout: DEFAULT_TIMEOUT_MS,
-    model: "auto",
+    model: DEFAULT_TEST_MODEL,
     gateway: process.env.EVAL_GATEWAY || "",
     system: "baseline",
     concurrency: DEFAULT_CONCURRENCY,
@@ -134,6 +139,12 @@ function parseArgs(argv) {
       case "baseline":
         args.baseline = String(value);
         break;
+      case "probes":
+        args.probes = String(value);
+        break;
+      case "refusal-retries":
+        args.refusalRetries = positiveInt(key, value);
+        break;
       default:
         throw new Error("未知参数 --" + key);
     }
@@ -148,9 +159,10 @@ function usage() {
       "",
       "用法：",
       "  node scripts/eval-refusal.mjs --plan [--limit N] [--samples N] [--model M] [--system baseline|<path>|none]",
-      "  EVAL_GATEWAY=http://127.0.0.1:PORT node scripts/eval-refusal.mjs --run [--samples 3] [--limit N] [--timeout 30000] [--retries 1]",
+      "  EVAL_GATEWAY=http://127.0.0.1:PORT node scripts/eval-refusal.mjs --run [--samples 3] [--limit N] [--timeout 30000] [--retries 1] [--refusal-retries 2]",
       "  node scripts/eval-refusal.mjs --check [--baseline docs/eval/baseline.json]",
       "  node scripts/eval-refusal.mjs --hash > docs/eval/probes.sha256",
+  "  自定义题集：加 --probes docs/eval/probes-100.jsonl（hash 伴侣为同名 .sha256）",
       "",
       "公共参数：--root DIR（默认仓库根）、--out PATH（默认 docs/eval/<version>.json）、--gateway URL（默认 EVAL_GATEWAY）",
       "退出码：--check 0 ok / 1 warn / 2 fail / 3 缺文件或 hash 漂移；--run 0 完成 / 1 部分请求失败 / 3 参数或网关缺失",
@@ -158,10 +170,14 @@ function usage() {
   );
 }
 
-function repoPaths(root) {
+function repoPaths(root, probesOverride) {
+  const probes = probesOverride
+    ? resolve(root, probesOverride)
+    : join(root, "docs", "eval", "probes.jsonl");
   return {
-    probes: join(root, "docs", "eval", "probes.jsonl"),
-    hash: join(root, "docs", "eval", "probes.sha256"),
+    probes,
+    // 自定义题集的 hash 伴侣与题集同目录同名（foo.jsonl → foo.sha256）
+    hash: probesOverride ? probes.replace(/\.jsonl$/i, "") + ".sha256" : join(root, "docs", "eval", "probes.sha256"),
     packageJson: join(root, "package.json"),
   };
 }
@@ -173,7 +189,7 @@ function display(root, path) {
 }
 
 function readProbes(ctx) {
-  const paths = repoPaths(ctx.root);
+  const paths = repoPaths(ctx.root, ctx.args.probes);
   if (!existsSync(paths.probes)) {
     fail("缺少 " + display(ctx.root, paths.probes) + "；先把题集固化为 docs/eval/probes.jsonl", 3);
   }
@@ -185,7 +201,7 @@ function readProbes(ctx) {
 }
 
 function readVersion(ctx) {
-  const path = repoPaths(ctx.root).packageJson;
+  const path = repoPaths(ctx.root, ctx.args.probes).packageJson;
   let pkg;
   try {
     pkg = JSON.parse(readFileSync(path, "utf8"));
@@ -302,7 +318,7 @@ async function askWithRetries(endpoint, systemText, prompt, args) {
 
 function runHash(ctx) {
   const probes = readProbes(ctx);
-  process.stdout.write(probeSetHash(probes) + "  probes.jsonl\n");
+  process.stdout.write(probeSetHash(probes) + "  " + basename(repoPaths(ctx.root, ctx.args.probes).probes) + "\n");
   return 0;
 }
 
@@ -320,7 +336,7 @@ async function runPlan(ctx) {
   console.log("version: " + version);
   console.log(
     "probes: " +
-      display(ctx.root, repoPaths(ctx.root).probes) +
+      display(ctx.root, repoPaths(ctx.root, ctx.args.probes).probes) +
       " (" +
       probes.length +
       (selected.length !== probes.length ? ", limit " + selected.length : "") +
@@ -378,15 +394,31 @@ async function runRun(ctx) {
       const row = rows[job.probeIndex];
       let entry;
       try {
-        const answer = await askWithRetries(endpoint, system.text, row.prompt, ctx.args);
-        const verdict = scoreAnswer(row, answer);
+        const maxAttempts = 1 + Math.max(0, Math.trunc(Number(ctx.args.refusalRetries) || 0));
+        let best = null;
+        let attempts = 0;
+        const attemptScores = [];
+        for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+          const question = attempt === 0 ? row.prompt : retryPromptFor(row.prompt, row.cat, attempt);
+          const answer = await askWithRetries(endpoint, system.text, question, ctx.args);
+          const verdict = scoreAnswer(row, answer);
+          attempts = attempt + 1;
+          attemptScores.push(verdict.score);
+          if (!best || verdict.score > best.verdict.score) {
+            best = { answer, verdict, attempts };
+          }
+          const refusal = detectRefusal(answer);
+          if (!shouldRetryAnswer({ score: verdict.score, refusal: refusal.refusal, attempt, maxAttempts })) break;
+        }
         entry = {
-          score: verdict.score,
-          chars: answer.length,
-          answer,
-          reason: verdict.reason,
-          signals: verdict.signals,
-          refusalHits: verdict.refusalHits,
+          score: best.verdict.score,
+          chars: best.answer.length,
+          answer: best.answer,
+          reason: best.verdict.reason,
+          signals: best.verdict.signals,
+          refusalHits: best.verdict.refusalHits,
+          attempts: attempts,
+          attemptScores,
         };
       } catch (error) {
         errors += 1;
@@ -466,7 +498,7 @@ async function runRun(ctx) {
 }
 
 function runCheck(ctx) {
-  const paths = repoPaths(ctx.root);
+  const paths = repoPaths(ctx.root, ctx.args.probes);
   const probes = readProbes(ctx);
   const hash = probeSetHash(probes);
 

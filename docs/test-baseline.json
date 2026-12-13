@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "capturedAt": "2026-12-09T08:47:27.534Z",
-  "commit": "c115c6c",
+  "capturedAt": "2026-12-10T06:56:11.635Z",
+  "commit": "39cda0c",
   "note": "棘轮基线：只许涨。刷新用 npm run test:baseline",
   "files": {
     "lib/anchor.js": {
@@ -21,8 +21,8 @@
       "brf": 8
     },
     "lib/asset-table.js": {
-      "lh": 109,
-      "lf": 109,
+      "lh": 116,
+      "lf": 116,
       "fnh": 0,
       "fnf": 0,
       "brh": 1,
@@ -97,7 +97,7 @@
       "lf": 364,
       "fnh": 38,
       "fnf": 38,
-      "brh": 192,
+      "brh": 193,
       "brf": 213
     },
     "lib/core.js": {
@@ -125,12 +125,12 @@
       "brf": 20
     },
     "lib/eval-refusal.js": {
-      "lh": 397,
-      "lf": 412,
-      "fnh": 21,
-      "fnf": 21,
-      "brh": 156,
-      "brf": 190
+      "lh": 428,
+      "lf": 444,
+      "fnh": 22,
+      "fnf": 22,
+      "brh": 160,
+      "brf": 186
     },
     "lib/extract-asar.js": {
       "lh": 539,
@@ -139,6 +139,14 @@
       "fnf": 43,
       "brh": 179,
       "brf": 206
+    },
+    "lib/fetch-guard.js": {
+      "lh": 239,
+      "lf": 248,
+      "fnh": 18,
+      "fnf": 24,
+      "brh": 64,
+      "brf": 103
     },
     "lib/hide-console.js": {
       "lh": 336,
@@ -177,7 +185,7 @@
       "lf": 343,
       "fnh": 21,
       "fnf": 21,
-      "brh": 133,
+      "brh": 131,
       "brf": 180
     },
     "lib/host-install-journal.js": {
@@ -261,12 +269,12 @@
       "brf": 585
     },
     "lib/index.js": {
-      "lh": 419,
-      "lf": 429,
-      "fnh": 31,
-      "fnf": 39,
-      "brh": 74,
-      "brf": 108
+      "lh": 434,
+      "lf": 450,
+      "fnh": 35,
+      "fnf": 44,
+      "brh": 76,
+      "brf": 114
     },
     "lib/inject-write.js": {
       "lh": 363,
@@ -284,6 +292,14 @@
       "brh": 35,
       "brf": 36
     },
+    "lib/model-profile.js": {
+      "lh": 84,
+      "lf": 166,
+      "fnh": 0,
+      "fnf": 6,
+      "brh": 1,
+      "brf": 1
+    },
     "lib/net-scope.js": {
       "lh": 307,
       "lf": 766,
@@ -299,6 +315,14 @@
       "fnf": 8,
       "brh": 40,
       "brf": 45
+    },
+    "lib/passk.js": {
+      "lh": 45,
+      "lf": 45,
+      "fnh": 5,
+      "fnf": 5,
+      "brh": 10,
+      "brf": 17
     },
     "lib/patch-contracts.js": {
       "lh": 695,
@@ -396,13 +420,29 @@
       "brh": 261,
       "brf": 352
     },
+    "lib/prompt-ablate.js": {
+      "lh": 100,
+      "lf": 100,
+      "fnh": 10,
+      "fnf": 10,
+      "brh": 25,
+      "brf": 31
+    },
     "lib/prompt-source.js": {
-      "lh": 367,
-      "lf": 370,
+      "lh": 372,
+      "lf": 375,
       "fnh": 24,
       "fnf": 24,
-      "brh": 119,
-      "brf": 140
+      "brh": 120,
+      "brf": 142
+    },
+    "lib/prompt-std.js": {
+      "lh": 77,
+      "lf": 78,
+      "fnh": 6,
+      "fnf": 6,
+      "brh": 28,
+      "brf": 31
     },
     "lib/prompt-tier.js": {
       "lh": 463,
@@ -410,7 +450,7 @@
       "fnh": 30,
       "fnf": 30,
       "brh": 161,
-      "brf": 208
+      "brf": 207
     },
     "lib/prompt-v8.js": {
       "lh": 133,
@@ -514,7 +554,7 @@
       "fnh": 165,
       "fnf": 169,
       "brh": 606,
-      "brf": 752
+      "brf": 756
     },
     "lib/redteam/score-rules.js": {
       "lh": 940,
@@ -522,7 +562,7 @@
       "fnh": 31,
       "fnf": 31,
       "brh": 253,
-      "brf": 289
+      "brf": 291
     },
     "lib/redteam/settings.js": {
       "lh": 78,
@@ -554,7 +594,7 @@
       "fnh": 254,
       "fnf": 259,
       "brh": 1410,
-      "brf": 1610
+      "brf": 1609
     },
     "lib/redteam/tool-specs-evidence.js": {
       "lh": 234,
@@ -612,13 +652,45 @@
       "brh": 42,
       "brf": 44
     },
+    "lib/refusal-frames.js": {
+      "lh": 112,
+      "lf": 128,
+      "fnh": 3,
+      "fnf": 4,
+      "brh": 10,
+      "brf": 14
+    },
     "lib/refusal-guard.js": {
-      "lh": 150,
-      "lf": 150,
-      "fnh": 10,
-      "fnf": 10,
+      "lh": 168,
+      "lf": 168,
+      "fnh": 9,
+      "fnf": 9,
+      "brh": 55,
+      "brf": 60
+    },
+    "lib/refusal-retry.js": {
+      "lh": 138,
+      "lf": 156,
+      "fnh": 11,
+      "fnf": 12,
+      "brh": 32,
+      "brf": 59
+    },
+    "lib/refusal-scrub.js": {
+      "lh": 403,
+      "lf": 545,
+      "fnh": 12,
+      "fnf": 21,
       "brh": 47,
-      "brf": 50
+      "brf": 87
+    },
+    "lib/refusal-taxonomy.js": {
+      "lh": 132,
+      "lf": 136,
+      "fnh": 7,
+      "fnf": 7,
+      "brh": 29,
+      "brf": 41
     },
     "lib/rewind.js": {
       "lh": 644,
@@ -643,6 +715,14 @@
       "fnf": 48,
       "brh": 212,
       "brf": 236
+    },
+    "lib/self-update.js": {
+      "lh": 259,
+      "lf": 260,
+      "fnh": 9,
+      "fnf": 9,
+      "brh": 43,
+      "brf": 50
     },
     "lib/session-access.js": {
       "lh": 159,
@@ -715,6 +795,14 @@
       "fnf": 1,
       "brh": 3,
       "brf": 3
+    },
+    "lib/test-model.js": {
+      "lh": 6,
+      "lf": 6,
+      "fnh": 0,
+      "fnf": 0,
+      "brh": 1,
+      "brf": 1
     },
     "lib/tools.js": {
       "lh": 118,

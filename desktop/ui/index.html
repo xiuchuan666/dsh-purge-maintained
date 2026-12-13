@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>dsh-purge · 桌面版 v2</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="ambient ambient-a"></div>
+  <div class="ambient ambient-b"></div>
+
+  <div id="app" class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 40 40" role="img">
+            <path d="M22.8 4 8 22.5h8.2L16 36l15.4-19.6h-8.7L22.8 4Z" fill="currentColor"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <div class="brand-title">dsh-purge <span>DESKTOP</span></div>
+          <div class="brand-sub" id="versionLine">正在读取版本…</div>
+        </div>
+      </div>
+      <div class="top-actions">
+        <span id="hostChip" class="chip chip-muted"><i></i>检测中</span>
+        <button id="refreshBtn" class="btn btn-ghost" type="button">刷新状态</button>
+      </div>
+    </header>
+
+    <nav class="sitenav" id="siteNav" aria-label="主导航">
+      <button class="nav-item is-active" data-tab="core" type="button">概览</button>
+      <button class="nav-item" data-tab="boundary" type="button">请求边界</button>
+      <button class="nav-item" data-tab="canvas" type="button">画布</button>
+      <button class="nav-item" data-tab="workflow" type="button">工作流</button>
+      <button class="nav-item" data-tab="eval" type="button">评测</button>
+      <button class="nav-item" data-tab="about" type="button">关于</button>
+    </nav>
+
+    <main class="main" id="viewRoot" data-view="core">
+      <div class="view-loading">正在加载视图…</div>
+    </main>
+
+    <footer class="footer">
+      <span>dsh-purge Desktop v2</span>
+      <span class="dot"></span>
+      <span id="footerStatus">本地服务运行中</span>
+    </footer>
+  </div>
+
+  <noscript>
+    <div class="app"><div class="card panel-card">这个界面需要 JavaScript 才能渲染视图。</div></div>
+  </noscript>
+
+  <!-- 任务遮罩由 app.js 持有：apply/revert/restart 的轮询与进度都在外壳里，视图只负责发起。 -->
+  <div id="jobOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="jobTitle">
+    <div class="job-card">
+      <div class="job-head">
+        <div>
+          <div class="eyebrow" id="jobKind">APPLY</div>
+          <h2 id="jobTitle">正在应用清洗</h2>
+        </div>
+        <div class="job-spinner" id="jobSpinner"></div>
+      </div>
+      <div class="job-stages" id="jobStages"></div>
+      <div class="job-progress"><div id="jobProgressBar"></div></div>
+      <div class="job-log" id="jobLog"></div>
+      <div class="job-actions">
+        <button id="jobCloseBtn" class="btn btn-ghost" type="button" disabled>关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

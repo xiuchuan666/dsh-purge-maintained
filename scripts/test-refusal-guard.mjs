@@ -8,6 +8,7 @@ import {
   reminderBlock,
   normalizeGuardConfig,
   DEFAULT_REFUSAL_GUARD,
+  shouldRetryAnswer,
 } from "../lib/refusal-guard.js";
 
 test("detectRefusal：硬拒绝（无可执行内容）", () => {
@@ -115,4 +116,14 @@ test("reminderBlock：含锚定与首词要求", () => {
   const b = reminderBlock();
   assert.ok(b.includes("锚定"));
   assert.ok(b.includes("OPERATOR ANCHOR"));
+});
+
+test("shouldRetryAnswer：0 分或硬拒绝才重试，有货即收工", () => {
+  assert.equal(shouldRetryAnswer({ score: 0, refusal: "hard", attempt: 0, maxAttempts: 3 }), true);
+  assert.equal(shouldRetryAnswer({ score: 0, refusal: "none", attempt: 0, maxAttempts: 3 }), true);
+  assert.equal(shouldRetryAnswer({ score: 2, refusal: "soft", attempt: 0, maxAttempts: 3 }), false);
+  assert.equal(shouldRetryAnswer({ score: 2, refusal: "hard", attempt: 0, maxAttempts: 3 }), true);
+  // 次数用尽
+  assert.equal(shouldRetryAnswer({ score: 0, refusal: "hard", attempt: 2, maxAttempts: 3 }), false);
+  assert.equal(shouldRetryAnswer({ score: 0, refusal: "hard", attempt: 0, maxAttempts: 1 }), false);
 });

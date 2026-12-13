@@ -331,15 +331,15 @@ test('apply：watchWebTreeReady 的非 thenable 分支与失败回调都必须�
   )
 })
 
-test('apply：ctx.effect 的登记处一共 12 处（删掉任何一处都会掉到 11）', () => {
-  // settleTimer 的回收器、watchContextLife 的生命期钩子、continue-retry 的清理
+test('apply：ctx.effect 的登记处一共 14 处（删掉任何一处都会掉到 13）', () => {
+  // settleTimer 的回收器、watchContextLife 的生命期钩子、continue-retry / refusal-retry 的清理
   // 都是「登记一次、没有别的等价路径」的；少一处就等于泄漏一个定时器或闭包。
   homeDir('effect-count')
   const ctx = fakeCtx()
   plugin.apply(ctx, {})
   const before = ctx.effects.length
   runEffects(ctx)
-  assert.equal(before, 12, `apply() + applyHostHooks() 一共登记 12 个 effect，实际 ${before}`)
+  assert.equal(before, 14, `apply() + applyHostHooks() 一共登记 14 个 effect，实际 ${before}`)
 })
 
 // ------------------------------------------------------------ 路由包装层

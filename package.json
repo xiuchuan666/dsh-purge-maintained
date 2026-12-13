@@ -1,6 +1,6 @@
 {
   "name": "dsh-purge",
-  "version": "1.1.106",
+  "version": "1.1.114",
   "description": "DeepSeek Harness 破甲：让所有模型都能破甲，不同模型可换不同提示词；默认提示词面向国模「小码酱」。Jailbreak for every model — swap prompts per model. 求 Star 收藏 ⭐ 如要二开，请查看署名要求部分",
   "author": "dsh-purge maintainers",
   "type": "module",
@@ -79,7 +79,13 @@
     "host:rehearse": "node scripts/host-rehearse.mjs",
     "embed-prompt": "node scripts/embed-default-prompt.mjs",
     "build:client": "node scripts/build-client.mjs",
-    "postinstall": "node scripts/ensure-profile-bundle.mjs"
+    "postinstall": "node scripts/ensure-profile-bundle.mjs",
+    "self:update": "node scripts/self-update.mjs",
+    "eval:100": "node scripts/eval-refusal.mjs --probes docs/eval/probes-100.jsonl",
+    "prompt:ablate": "node scripts/prompt-ablate.mjs",
+    "desktop:build": "node scripts/build-desktop.mjs",
+    "desktop:dev": "node desktop/main.js --port 17890 --token dev",
+    "eval:dual": "node scripts/dual-judge.mjs"
   },
   "license": "Apache-2.0",
   "private": true,

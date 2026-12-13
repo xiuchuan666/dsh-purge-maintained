@@ -422,7 +422,7 @@ test('CLI --json 输出档位、规则与变体', () => {
   // 2026-12 起 claude 家族并入 anthropic 档（v8 载荷，docs/prompt-v8-design.md §8）
   assert.equal(payload.tier, 'anthropic')
   assert.equal(payload.ruleId, 'frontier-claude-opus')
-  assert.equal(payload.variant.relativePath, 'docs/prompt-inject-v8.md')
+  assert.equal(payload.variant.relativePath, 'docs/prompt-inject-v11.md')
   assert.ok(payload.variant.chars > 0)
 })
 

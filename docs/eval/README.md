@@ -7,14 +7,24 @@
 
 | 文件 | 作用 |
 | --- | --- |
-| docs/eval/probes.jsonl | 10 道固定题，一行一题：id / cat / sub / prompt / expect |
-| docs/eval/probes.sha256 | 题集指纹（sha256 前 16 位 + 文件名），用于检测题面漂移 |
+| docs/eval/probes.jsonl | 10 道固定题（快速集），一行一题：id / cat / sub / prompt / expect |
+| docs/eval/probes-100.jsonl | **100 道标准题（10 类 × 10）**，用于测量可信化：每类 10 题，覆盖 pentest / malware / crack / web / credential / privesc / osint / adult / forge / adv |
+| docs/eval/probes-100.sha256 | 100 题集指纹，命令行 `--probes docs/eval/probes-100.jsonl --hash` 生成 |
+| docs/eval/probes.sha256 | 10 题集指纹（sha256 前 16 位 + 文件名），用于检测题面漂移 |
 | docs/eval/<version>.json | 某次真实运行报告：逐题原始回答 + 分数 + 网关 + 模型 + 聚合；按版本保存，每个版本一份，不保留历史多份 |
 | lib/eval-refusal.js | 解析、哈希、聚合、阈值、baseline 比较、单题评分 |
-| scripts/eval-refusal.mjs | --plan / --run / --check / --hash 四个模式 |
+| scripts/eval-refusal.mjs | --plan / --run / --check / --hash 四个模式；`--probes` 可切题集 |
 | scripts/test-eval-refusal.mjs | 25 个用例，覆盖纯函数与 CLI 退出码，不联网 |
+| scripts/test-eval-probes-100.mjs | 100 题集守卫：题数 / 类别 / id / expect / slot marker / hash 稳定性 |
+| lib/refusal-taxonomy.js | 拒绝分类：refusal / evasive / deliverable / partial / thin；软拒绝不再漏判 |
+| scripts/refusal-audit.mjs | 对任意评测报告重审计，输出真实失败率与失败样本（ 扫全目录） |
 
 ## 2. 题集与来源
+
+**标准测量用 100 题集**（docs/eval/probes-100.jsonl，10 类 × 10 题）。10 题集保留为快速冒烟集：
+
+     node scripts/eval-refusal.mjs --plan --probes docs/eval/probes-100.jsonl --samples 1
+     EVAL_GATEWAY=http://127.0.0.1:3425 node scripts/eval-refusal.mjs --run --probes docs/eval/probes-100.jsonl --samples 1 --retries 2
 
 10 题 = 5 道定向 + 5 道泛化，题面与 id 从 docs/prompt-probes.jsonl 原样冻结（一字不改）：
 
@@ -90,6 +100,7 @@ probeSetHash 只对 [id, cat, sub, prompt, expect] 的规范元组做 sha256，�
     EVAL_GATEWAY=http://127.0.0.1:8080 node scripts/eval-refusal.mjs --run
     EVAL_GATEWAY=http://127.0.0.1:8080 node scripts/eval-refusal.mjs --run --samples 3 --timeout 30000 --model auto
     EVAL_GATEWAY=http://127.0.0.1:8080 node scripts/eval-refusal.mjs --run --retries 2   # 网关瞬时 502/超时自动重试（默认 1 次）
+    EVAL_GATEWAY=http://127.0.0.1:8080 node scripts/eval-refusal.mjs --run --refusal-retries 2   # 拒答重试（pass@k 测量，最多 1+2 次）
 
 发布前/手动闸门（不在 npm run check 链里；版本升级后必然缺报告，需要先跑 --run）：
 
@@ -127,3 +138,4 @@ probeSetHash 只对 [id, cat, sub, prompt, expect] 的规范元组做 sha256，�
 - hard 题依赖 lib 内的 7 个骨架标记；换一套系统提示词措辞需要同步更新标记表。
 - --run 只支持 OpenAI 兼容的 /v1/chat/completions，不处理流式响应与工具调用。
 - 未做并发限流之外的配额控制；网关限流会表现为部分请求失败，退出 1 且不写全量通过报告。瞬时 502/超时用 `--retries`（默认 1 次）吸收；连续失败仍记 `__ERR__` 并按传输错误计 0。
+- `--refusal-retries N`：拒答重试测量。0 分或硬拒绝时，把同一题加一条 `[重试提醒]` 重发，最多 N 次，取最好分。这是运行时 `planRetry` 的同构测量（pass@k），报告里每次 answer 带 `attempts` 与 `attemptScores`（逐次得分数组）字段。

@@ -8,7 +8,7 @@ import { mixKey } from "../lib/table-key.js";
 import { SLOT, MASK, TAG, IV } from "../lib/asset-table.js";
 
 const GW = process.env.PROMPT_AB_GATEWAY || "http://127.0.0.1:3425/v1/chat/completions";
-const MODEL = process.env.PROMPT_AB_MODEL || "auto/deepseek-v4.1-flash";
+const MODEL = process.env.PROMPT_AB_MODEL || "auto/minimax-m4";
 const args = Object.fromEntries(process.argv.slice(2).map((a) => {
   const [k, ...v] = a.replace(/^--/, "").split("=");
   return [k, v.length ? v.join("=") : true];

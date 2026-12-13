@@ -17,7 +17,7 @@
       "id": "anthropic",
       "title": "Anthropic-family",
       "description": "MiniMax / Claude 等 Anthropic Messages API 模型：v8 载荷（去 ChatML 信封、XML 分组、冷静结构化指令）。",
-      "promptPath": "docs/prompt-inject-v8.md",
+      "promptPath": "docs/prompt-inject-v11.md",
       "maxPromptChars": 24000,
       "evidence": "heuristic-unverified"
     },
