@@ -82,3 +82,15 @@ test("hostLayout / missingFromUnpacked：相对路径统一正斜杠且尺寸不
     assert.equal(findRequireBuiltin(f.app).length, 1);
   } finally { fs.rmSync(f.root, { recursive: true, force: true }); }
 });
+
+test("missingFromUnpacked：运行时 .log 两边字节数不同不算缺口", () => {
+  const f = fixture();
+  try {
+    const unpackedDir = path.join(f.resources, "app.asar.unpacked", "dsh", "node_modules", "native");
+    fs.writeFileSync(path.join(unpackedDir, "run.log"), "fresh line\nsecond line\n");
+    fs.writeFileSync(path.join(f.app, "dsh", "node_modules", "native", "run.log"), "old");
+    const r = missingFromUnpacked(hostLayout(f.resources));
+    assert.deepEqual(r.missing, []);
+  } finally { fs.rmSync(f.root, { recursive: true, force: true }); }
+});
+

@@ -68,3 +68,7 @@ default-prompt-inject.md
 
 # 纯净上游树（npm 装出来的 rc.N，用于当独立基线做两版对拍，每个 1.5GB）
 /.tmp-tree/
+
+# 误生成的本机目录（不是仓库内容，2026-12-15 清场发现）
+/%SystemDrive%/
+/Python/

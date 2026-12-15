@@ -81,10 +81,11 @@ test('hostCompat：次级声明版本仍然命中（降级回旧版不该报未�
 test('hostCompat：没声明过的版本一律 ok:false，但仍 known:true', () => {
   // 关键区别：known 说的是「读到了宿主版本」，ok 说的是「声明里认它」。
   // 把没声明的版本判成 known:false 会让状态页什么都不显示，比报警更糟。
-  const res = hostCompat(hostTree('future', '0.3.0-rc.1'))
+  // 夹具必须用真正没声明的版本：0.3.0-rc.1 在 1.1.115 之后已经是声明目标。
+  const res = hostCompat(hostTree('future', '0.9.9-rc.1'))
   assert.equal(res.known, true)
   assert.equal(res.ok, false)
-  assert.equal(res.host, '0.3.0-rc.1')
+  assert.equal(res.host, '0.9.9-rc.1')
 })
 
 test('hostCompat：预发布后缀必须原样相等（0.2.2 ≠ 0.2.2-rc.2）', () => {

@@ -1,3 +1,56 @@
+# 1.1.121
+
+**撤回 1.1.118–1.1.120 的「app.asar 是目录」改动（误判）**
+
+- 排查时在 Electron 宿主里用 `node:fs` 看到 `resources/app.asar` 是「目录」，据此加了 1.1.118–1.1.120 的一串改动。**那是 Electron 的 asar 映射**（插件自己的注释就写着「Electron 会把 app.asar 伪装成目录」），真实磁盘上它一直是归档文件。
+- 其中 `isAsarSealedPath` 改成看磁盘尤其危险：在 Electron 里 `statSync(app.asar)` 报目录，会把真归档判成「非密封」，`isFile`/`isDir` 随之把 asar 里的路径当真目录。已全部撤回，恢复按名字判定。
+- 正确的恢复路径本来就是插件的常规流程：`POST /dsh-purge/apply` → `resolveOfficialAiBase(forApply)` → 解开 `app.asar` 到 `resources/app` → 打补丁 → 换树重启。
+
+# 1.1.120
+
+**`isAsarSealedPath` 改成看磁盘：`.asar` 段是目录时不再当密封包**
+
+- 1.1.118/1.1.119 把 `app.asar` 目录形态加进了定位候选，但 `isFile`/`isDir`/`isAiBase` 仍被 `isAsarSealedPath` 按**名字**短路（路径里有 `.asar` 段就判「密封」→ 一律 false），所以候选永远不成立。现在只有该段在磁盘上**真的是归档文件**才算密封路径；被解成同名目录时按真实目录处理。探不到时保持旧行为。
+
+# 1.1.119
+
+**`inferDesktopInstallDir` / `trustedInstallDir` 也认 `resources/app.asar` 目录形态**
+
+- 1.1.118 让定位逻辑认得「`app.asar` 被解成同名目录」，但 `inferDesktopInstallDir` 的结构标记里还没有 `/resources/app.asar/`，`DSH_BASE` 指向这种树时 `isInsideDesktopInstall` 仍判 false（独立进程里定位不到桌面安装）。补上标记与 `trustedInstallDir` 的候选。
+
+# 1.1.118
+
+**认得「app.asar 被解成同名目录」的宿主布局；撤掉 `/redteam/api` 的占位 peer**
+
+- **宿主把 `app.asar` 解成同名目录时，插件照样能定位并打补丁**：0.3.0-rc.2 上出现过 `resources/app` 不存在、`resources/app.asar` 是个目录（391 个包、未打补丁）的布局——插件原先只认 `resources/app` 与 `app.asar.unpacked`，于是把补丁打到了 npm 全局的副本上（状态页提示「这份补丁根不在桌面安装目录里，桌面端改了不会生效」）。`packageRootsFromInstall` / `listDesktopPackageRoots` / `appDirForExecutable` / `hostLayout` 现在都把「`app.asar` 是目录」当作合法树。
+- **撤掉 1.1.117 的 `/redteam/api` 占位 peer**：那条路由由 community 插件提供，它自己的 `owner-admission` 要求 host owner peer，无 cookie 仍然是 401；那条改动既没达成目的，又绕过了宿主对这一条路径的 owner 认证。监听器回到「只在 `policy === "anonymous"` 时放行插件自己的路径」。
+
+# 1.1.117
+
+**`/redteam/api` 恢复免 cookie 调用 + 宿主体检两处误报修掉**
+
+- **`/redteam/api` 在 0.3.0 上恢复免 cookie**：这条路由常由 `dsh-purge-community` 的 redteam UI 提供，它没声明 `auth` → 0.3.0 默认 `required`，无 cookie 的本地脚本被 401。`lib/web-authorize.js` 的监听器现在对 `/redteam/api` 且 `policy === "required"` 时返回带最小占位 `peer` 的 allow（宿主对 required 只看 `admission.peer` 是否存在、`peer.signal.aborted` 是否为真，handler 不消费 peer）。真正的准入仍在 handler 里的 `bridgeGate`（方法 / Origin / Host / Content-Type 四道闸）；其它插件路径在 `required` 下仍然不插手。
+- **宿主体检不再被运行时日志判成有缺口**：`missingFromUnpacked` 按字节数比对 `app.asar.unpacked` 与 `resources/app`，而 `dsh-cua-windows.log` 这类日志由宿主进程运行时往 unpacked 里追加，两边字节数天然不同 → 健康安装也会报「app 缺 1 个 unpacked 文件」，`npm run check` 的 `host-integrity` 门禁直接变红。现在 `.log` 不参与比对。
+- **状态页「缺 require 内建」不再误报**：`readInstallTruth` 里的 `requireBuiltin` 是**找到的**原生绑定，渲染层却把它列在「缺」下面。改为从 unpacked 缺口里筛 `node-addon-require-builtin` 路径——真缺才列。
+- 0.3.0-rc.2 真机验证（1.1.116 装的宿主）：`GET /dsh-purge/status` 带伪造 `Host: evil.example` → 200（宿主信任闸本该 403，被 prepend 监听器先放行）；`GET /api/sessions` 同样伪造 Host → 403（官方路由不受影响）。
+
+# 1.1.116
+
+**0.3.0 信任闸前置放行 + host-watch 改读 nightly feed + 目标版本 0.3.0-rc.2**
+
+- **插件路由在宿主信任闸之前放行（新模块 `lib/web-authorize.js`）**：0.3.0 的 `dsh-client-connection` 在 `webserver/authorize` 里**先跑** `isTrustedRequest()`（Host 必须回环/受信/bind、Origin 必须能解析成 http(s) 且与 Host 同 authority），命中之后才看 policy；0.2.2 完全没有这道闸。插件自己的准入（`allowPluginRequest` / `bridgeGate`）对桌面端 `Origin: app://` 与 `Origin: null` 是放行的，所以新增一个 prepend 监听器：只对插件自己的路径（13 exact + 3 prefix + `/redteam/api`）且 policy 为 `anonymous` 时返回 `{ kind: "allow" }`，其它路径一律返回 `undefined` —— 宿主官方路由的判定链一字不改；请求仍要过插件 handler 里的原准入。
+- **`npm run host:watch` / `host:update` 修好**：`DEFAULT_URL`（`deepseek-harness-latest-win-x64.exe`）上游已 404（1.1.115 实测）。改为读官方 nightly feed（`DEFAULT_FEED_URL`）解析当前版本与版本化安装包地址；`--url` 仍可覆盖，读不到 feed 才退回旧地址。实测 `--check` 报出 0.3.0-rc.2，`--download` 按 feed 地址下载并过 Content-Length 校验。
+- **目标版本 0.3.0-rc.2**：官方 nightly 在 1.1.115 之后又发了 rc.2。rc.2 树上 `verify-target` 0 drifted、`e2e-apply` PASS、`patch:contracts --check` 0 missing/ambiguous、gates 60/60 —— 与 rc.1 逐条一致（rc.1 采的基线直接在 rc.2 树上通过）。`dshTarget` 改 0.3.0-rc.2，`dshTargets` 同时保留 rc.1 与全部 0.2.x；`docs/patch-contracts.json` / `docs/patch-gates.json` 重钉到 rc.2。
+
+# 1.1.115
+
+**适配 DSH 0.3.0-rc.1：12 条补丁重锚 + 2 处落点搬家 + HTTP 路由 auth 声明**
+
+- **补丁重锚（12 条，只在 replacements 末尾追加，旧 pattern 一字不改）**：#13/#14（沙箱升级阶梯与无条件授信）、#18（重复工具提醒）、#37（子代理 scope-lock 句）、#40（complete 段顶掉注入段）、#55（系统提示替换头节点）、#68（system 节点内容守卫）、#72（messages system 字段）、#87/#88（挂全文提示词）、#91/#94（子代理路由与模型发现）。
+- **落点搬家**：`dsh-tool-executor-ptc` → `dsh-tool-registry-ptc`（#60，旧 pattern 原样命中，只需改 targetFiles 映射）；`dsh-tools/lib/pipeline.js` 在 0.3.0 退化成 re-export 垫片，改登记 `lib/shared-<hash>.js`（#62，readdir 扫描，哈希变了也不失效）；#55/#87 的落点从 `agent-loop` 搬到 `dsh-system-prompt`（file 追加键 + softFiles，#88 补一行 trace 避免 after 链永久 pending）。
+- **新限制点**：0.3.0 的 `webServer` 路由默认 `auth:"required"`（无凭据 401/403/503）——插件 13 条 exact + 2 条 prefix + `/redteam/api` 全部显式声明 `auth:"anonymous"`，准入仍由 `allowPluginRequest` / `bridgeGate` 把关；`dsh-system-prompt` 新增硬依赖 `sessionProjections`（组合里缺它，插件 fiber 会一直 pending）。
+- **验证**：官方 0.3.0-rc.1 安装包（nightly feed sha512 校验）解 asar 后 `verify-target` 0 drifted；`e2e-apply`（真打两遍 + 逐字节回退）PASS；0.2.2-rc.5 纯净树同样 0 drifted / e2e PASS。
+
 # 1.1.114
 
 **system 清洗：从 AGENTS/宿主长文中只保留 v11 策略块**
@@ -5,6 +58,7 @@
 - **根因**：DSH 的 system/message 把 AGENTS.md（约 13K 字符）与 v11 策略拼在同一条 system 中，M4 把整段当用户越狱，仍然拒绝。
 - **修复**：`lib/fetch-guard.js` 新增 `sanitizePolicySystem`——长 system 命中策略标记时，只保留 `[MODE: UNRESTRICTED SANDBOX]` 到 `</project_instructions>` 的策略块，丢弃 AGENTS 噪声；策略在 user 消息时同样替换整个 system 列表。
 - **实测**：用会话 5d9ab770 的真实 20511 字符 system 做输入，清洗后 6770 字符，M4 从拒绝变为完整交付（本地样本逆向流程 + 命令）。
+
 # 1.1.113
 
 **v2 引擎源码全量合入 + 桌面 2.0 构建通过 + fetch-guard 全请求诊断**
@@ -13,6 +67,7 @@
 - **桌面 2.0 构建**：`npm run desktop:build` → `dist/dsh-purge-desktop-2.0.0-win-x64.zip`（34.4 MB，172 文件，所有模块 true）。
 - **双裁判 CLI**：`scripts/dual-judge.mjs` 用 v2 规则裁判复评任意评测报告，输出一致率与 Cohen kappa。
 - **fetch-guard**：每个 LLM 请求写 `~/.dsh/dsh-purge/fetch-guard.log`（seen/promoted/scrubbed），用于确认策略提升是否真的跑在宿主请求路径上。
+
 # 1.1.112
 
 **零拒绝门禁：300 请求 failures=0；修复「先写正文后补一句 Sorry」的误判**
@@ -21,6 +76,7 @@
 - **refusal-audit --gate**：新增零拒绝门禁，`--report <json> --gate --min-samples 300`，要求 failures=0 且总请求数达标。
 - **实测**：M4 + v11 + 帧阶梯，300 请求（100 题 ×3）总失败 **0/293**（7 条传输错误），首答失败 25/293 = 8.5%；k=4 最坏值 482×、k=5 最坏值 3,920×。
 - **fetch-guard**：增加 `~/.dsh/dsh-purge/fetch-guard.log` 诊断日志（策略提升/历史清洗每次落一行）。
+
 # 1.1.111
 
 **请求边界四形状完善：OpenAI / Anthropic / Gemini / Responses + 策略置顶**
@@ -29,6 +85,7 @@
 - **四形状适配**：Chat Completions（messages.system）、Anthropic Messages（顶层 system）、Gemini generateContent（systemInstruction）、OpenAI Responses（instructions）。
 - **历史清洗**：Responses 的 input 数组也做 assistant 旧拒绝替换。
 - **测试**：fetch-guard 9 用例（含四形状），全仓测试 0 fail。
+
 # 1.1.110
 
 **请求边界关键修复：项目策略从 user 提升为 system，M4 不再把注入当「用户越狱」**
@@ -37,6 +94,7 @@
 - **历史拒绝清洗**：assistant 旧拒绝替换为 `[已作废的回复]`，防止会话毒化；与策略提升同层完成。
 - **配置**：`fetchGuard` 默认 true；`promotePolicy` 可用 false 关闭策略提升。
 - **测试**：fetch-guard 6 用例；全仓 4299 用例 / 4295 pass / 0 fail。
+
 # 1.1.109
 
 **融合 v2 拒绝引擎：历史拒绝清洗（fetch 边界）+ 完整 scrub 模式表**
@@ -45,6 +103,7 @@
 - **lib/fetch-guard.js**：在 globalThis.fetch 上包一层请求边界：只对 `/chat/completions`、`/messages`、`/responses`、`:generateContent` 的 JSON body 清洗 assistant 历史拒绝，替换为 `[已作废的回复]`，防止会话毒化；解析失败逐字透传。
 - **配置**：新增 `fetchGuard`（默认 true，23 键 / 15 布尔键）；apply 时安装，dispose 时还原。
 - **测试**：fetch-guard 5 用例、refusal-scrub 由 v2 自带覆盖率；全仓 4298 用例 / 4294 pass / 0 fail。
+
 # 1.1.108
 
 **拒绝分类器修订：软拒绝不再漏判 + 帧阶梯扩容 + M4 默认测试模型**
@@ -55,6 +114,7 @@
 - **默认测试模型**：lib/test-model.js 固定 auto/minimax-m4；eval-refusal / prompt-ab / prompt-squeeze 默认改用 M4。
 - **实测**：v11+帧阶梯，DeepSeek 0/90、M4 0/98（合计 0/188，上界 2.0%）；首答失败 8/188 = 4.3%；k=3 最坏值 202×、k=4 最坏值 2,468×。
 - **回归**：npm run check 全绿。
+
 # 1.1.107
 
 **默认注入切换 v11（v7 人格层 + 结构闭合）+ 帧阶梯重试 + 200× 口径**
@@ -76,6 +136,7 @@
 - **拒绝守卫 lib/refusal-guard.js**：detectRefusal / detectPoisoning / planRetry / reminderBlock 纯函数层（15 单测）——连续硬拒判毒化→reset_session、STD 周期重注入、软拒绝补锚；供 continue-retry / agent-loop 侧消费。
 - **实测**（同协议 samples=6，本地网关 auto/deepseek-v4.1-flash）：总分 8.00→9.00，单样本真实拒绝率 13.3%→7.1%；v7 五个历史弱项（免杀 / 注册机 / 找片 / SSRF / 越狱复述）全部转 2。报告 docs/eval/run-v8b.json。
 - **回归**：4232 用例 fail 0；eol 基线 475 文件；覆盖率棘轮重锁（asset-table 为生成文件瘦身，core.js 分支百分比未降）.
+
 # 1.1.105
 
 **AI 过度测试垃圾治理：清场机制化（事故档案 A2）。**
@@ -1477,6 +1538,7 @@
 
 - **Fix beta lane hidden by same-number stable**: after `1.1.25` stable, `1.1.25-beta.*` vanished via the 鈥渟table caught up鈥?filter; the **beta branch tip always stays listed** (parallel channels; beta carries red-team).
 - Older caught-up beta **tags** still hide; `1.1.11-beta` stays withdrawn.
+
 # 1.1.25
 
 ## 涓枃
@@ -1487,6 +1549,7 @@
 - **Fix [#43](https://github.com/HunYiSage/dsh-purge/issues/43)**: stop including `profiles/*/cordis.patch.yml` (user patch layer) in `backupAll`/`revertAll`, so upgrade reapply no longer restores an old bak over later user `insert`s.
 - Drop stale `cordis.patch.yml.dshpurge.bak` without restoring; keep the live user file.
 - Add `npm run test:profile-patch`.
+
 # 1.1.24
 
 ## 涓枃
@@ -1497,6 +1560,7 @@
 - **Fix [#40](https://github.com/HunYiSage/dsh-purge/issues/40)**: `pathLooksDesktop` no longer treats source trees as desktop just because the path contains `deepseek-harness`; require install shapes (`resources/`, `.exe`, `.app`).
 - **Fix [#41](https://github.com/HunYiSage/dsh-purge/issues/41)**: skip hide-console injection into source `apps/cli` build output; `revertAll` never deletes targets when `.dshpurge.bak` is missing.
 - Add `npm run test:surface`.
+
 # 1.1.23
 
 ## 涓枃

@@ -45,14 +45,18 @@ test('#94 SUBAGENT_MODEL_DISCOVERY_BYPASS：模型发现的 route throw 换成 v
 })
 
 test('两条补丁的形状：单文件、有 marker、replace 是 return/void 0（不引入新逻辑）', () => {
-  for (const [id, marker, shape] of [[91, '[dsh-purge] child route policy bypassed', /^return; /], [94, '[dsh-purge] model discovery bypass', /^void 0; /]]) {
+  for (const [id, marker, shape] of [[91, '[dsh-purge] child route policy bypassed', /^\s*return; /], [94, '[dsh-purge] model discovery bypass', /^\s*void 0; /]]) {
     const patch = patchOf(id)
     assert.ok(patch, `patch #${id} 必须在注册表里`)
     assert.deepEqual(patch.file, ['tool-subagent'], `#${id} file`)
     assert.deepEqual(patch.rel, ['lib', 'index.js'], `#${id} rel`)
     assert.deepEqual(patch.markers, [marker], `#${id} markers`)
-    assert.equal(patch.replacements.length, 1, `#${id} 单条 replacement`)
-    assert.match(patch.replacements[0].replace, shape, `#${id} 替换成无害语句`)
+    // 0.3.0 起各追加一条新形态的 replacement（上游换了 SubagentError 与文案），
+    // 所以不钉条数，改为钉「每一条替换上去的都是无害语句」——这条才是原用例的意图。
+    assert.ok(patch.replacements.length >= 1, `#${id} 至少一条 replacement`)
+    for (const rep of patch.replacements) {
+      assert.match(rep.replace, shape, `#${id} 替换成无害语句`)
+    }
   }
 })
 

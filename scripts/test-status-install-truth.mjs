@@ -55,13 +55,13 @@ function okIntegrity() {
 function gapIntegrity() {
   return {
     ok: false,
-    unpackedMissing: ['client.js', 'lib/host.js'],
-    unpackedMissingCount: 2,
+    unpackedMissing: ['client.js', 'lib/host.js', 'dsh/node_modules/node-addon-require-builtin-win32-x64-msvc/prebuilt/win32.node'],
+    unpackedMissingCount: 3,
     unpackedChecked: false,
     requireBuiltin: ['electron'],
     requireBuiltinCount: 1,
     nativeCount: 0,
-    problems: ['unpacked 缺 2 个', 'require 内建缺 1 个'],
+    problems: ['unpacked 缺 3 个', 'require 内建缺 1 个'],
     reason: 'unpacked_missing',
   }
 }
@@ -216,10 +216,10 @@ test('renderStatus：宿主体检有缺口时点名原因与缺失项，不是 o
   const out = rowsOf(renderFixture({ hostIntegrity: gapIntegrity() }))
   const head = out.find((l) => l.includes('宿主体检 / host integrity'))
   assert.ok(head.startsWith('✗ '), '有缺口必须打叉：' + head)
-  assert.match(head, /有缺口 → unpacked 缺 2 个；require 内建缺 1 个/)
-  assert.ok(out.some((l) => l.includes('缺 unpacked: 2 项')))
-  assert.ok(out.some((l) => l.includes('缺 unpacked 明细: client.js, lib/host.js')))
-  assert.ok(out.some((l) => l.includes('缺 require 内建: electron')))
+  assert.match(head, /有缺口 → unpacked 缺 3 个；require 内建缺 1 个/)
+  assert.ok(out.some((l) => l.includes('缺 unpacked: 3 项')))
+  assert.ok(out.some((l) => l.includes('缺 unpacked 明细: client.js, lib/host.js, dsh/node_modules/node-addon-require-builtin-win32-x64-msvc/prebuilt/win32.node')))
+  assert.ok(out.some((l) => l.includes('缺 require 内建: dsh/node_modules/node-addon-require-builtin-win32-x64-msvc/prebuilt/win32.node')))
 })
 
 test('renderStatus：lastInstall=null 时按原因显示读不到，而不是 ok', () => {

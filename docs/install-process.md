@@ -113,4 +113,6 @@ pending ──成功──> done
 
 补丁锚点契约：换树前用 `npm run patch:contracts -- --check --tree <新 app 树>` 对照 `docs/patch-contracts.json` 逐条核对落点；`--write --tree <参考树>` 只用于生成基线。`missing/drifted/ambiguous` 任一非零都不要装。
 
+**基线按目标宿主版本分文件**（1.1.115 起）：`docs/patch-contracts.json` 钉 `dshTarget`（0.3.0-rc.2），`docs/patch-contracts-0.2.2-rc.5.json` 钉 rc.5；换 0.2.2-rc.5 的树要加 `--contracts docs/patch-contracts-0.2.2-rc.5.json`。闸门表同理：`docs/patch-gates.json`（0.3.0-rc.1）/ `docs/patch-gates-0.2.2-rc.5.json`。原因：契约基线记录的是「参考树里每条针的命中次数」，同一张表不可能同时满足两棵版本不同的树。
+
 插件 profile 的安装同理：只走 `npm run profile:install`，不要 `robocopy node_modules/dsh-purge`、不要手改 `pnpm-lock.yaml`。profile 安装与宿主安装共用 `~/.dsh/dsh-purge/host-install-journal.json`：任一方处于 `pending`，另一方会被直接拒绝（退出码 3），这是有意的互斥，不要用 `--force` 绕。

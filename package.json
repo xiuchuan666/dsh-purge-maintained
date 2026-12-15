@@ -1,6 +1,6 @@
 {
   "name": "dsh-purge",
-  "version": "1.1.114",
+  "version": "1.1.121",
   "description": "DeepSeek Harness 破甲：让所有模型都能破甲，不同模型可换不同提示词；默认提示词面向国模「小码酱」。Jailbreak for every model — swap prompts per model. 求 Star 收藏 ⭐ 如要二开，请查看署名要求部分",
   "author": "dsh-purge maintainers",
   "type": "module",
@@ -140,8 +140,10 @@
   "engines": {
     "node": ">=24"
   },
-  "dshTarget": "0.2.2-rc.5",
+  "dshTarget": "0.3.0-rc.2",
   "dshTargets": [
+    "0.3.0-rc.2",
+    "0.3.0-rc.1",
     "0.2.2-rc.5",
     "0.2.2-rc.3",
     "0.2.2-rc.2",

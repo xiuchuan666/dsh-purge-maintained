@@ -6,8 +6,10 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import {
+  DEFAULT_FEED_URL,
   DEFAULT_URL,
   buildPlan,
+  parseFeed,
   decide,
   decideDetail,
   defaultDownloadDest,
@@ -211,4 +213,65 @@ test("CLI --plan --json 离线可用：四步、含 --tree/--rehearse、状态�
   assert.equal(only.steps.length, 1);
   assert.equal(only.steps[0].kind, "rehearse");
   fs.rmSync(dir, { recursive: true, force: true });
+});
+
+// ---------- 六、nightly feed（0.3.0 时代上游没有 latest 别名，只有版本化安装包） ----------
+
+const NIGHTLY = [
+  "version: 0.3.0-rc.1",
+  "files:",
+  "  - url: >-",
+  "      https://download.deepseek.com/dsh-desk/bin/win-x64/stable/deepseek-harness-0.3.0-rc.1-win-x64.exe",
+  "    size: 311474648",
+  "    sha512: >-",
+  "      uHDwdrAlSFAOWN6ZL7r7wxlxheD09/08gfqX7Z2buo376X1mw9QrJvO29unMXWhmPHyQMAQ8CWmSRbxbox4E2g==",
+  "path: >-",
+  "  https://download.deepseek.com/dsh-desk/bin/win-x64/stable/deepseek-harness-0.3.0-rc.1-win-x64.exe",
+  "sha512: >-",
+  "  uHDwdrAlSFAOWN6ZL7r7wxlxheD09/08gfqX7Z2buo376X1mw9QrJvO29unMXWhmPHyQMAQ8CWmSRbxbox4E2g==",
+  "stagingPercentage: 100",
+  "releaseDate: '2026-12-12T11:11:47.537Z'",
+  "",
+].join("\n");
+
+test("parseFeed：真实 nightly.yml 形状 → version / url / size / sha512", () => {
+  const feed = parseFeed(NIGHTLY);
+  assert.ok(feed, "必须解析出安装包");
+  assert.equal(feed.version, "0.3.0-rc.1");
+  assert.equal(feed.url, "https://download.deepseek.com/dsh-desk/bin/win-x64/stable/deepseek-harness-0.3.0-rc.1-win-x64.exe");
+  assert.equal(feed.size, 311474648);
+  assert.equal(feed.sha512, "uHDwdrAlSFAOWN6ZL7r7wxlxheD09/08gfqX7Z2buo376X1mw9QrJvO29unMXWhmPHyQMAQ8CWmSRbxbox4E2g==");
+});
+
+test("parseFeed：内联标量与 path 兜底也认", () => {
+  const inline = "version: 0.9.9\nfiles:\n  - url: https://example.invalid/pkg.exe\n    size: 12\n";
+  const feed = parseFeed(inline);
+  assert.equal(feed.url, "https://example.invalid/pkg.exe");
+  assert.equal(feed.version, "0.9.9");
+  assert.equal(feed.size, 12);
+  assert.equal(feed.sha512, "");
+  const viaPath = "version: 1.2.3\npath: https://example.invalid/only-path.exe\n";
+  assert.equal(parseFeed(viaPath).url, "https://example.invalid/only-path.exe");
+});
+
+test("parseFeed：空 / 垃圾 / 没有 http(s) 地址一律 null（调用方退回旧默认地址）", () => {
+  assert.equal(parseFeed(""), null);
+  assert.equal(parseFeed(null), null);
+  assert.equal(parseFeed("nope"), null);
+  assert.equal(parseFeed("version: 1.0.0\npath: not-a-url\n"), null);
+});
+
+test("DEFAULT_FEED_URL 指向官方 nightly feed；DEFAULT_URL 保留给离线兜底", () => {
+  assert.equal(DEFAULT_FEED_URL, "https://download.deepseek.com/dsh-desk/feeds/win-x64/nightly.yml");
+  assert.match(DEFAULT_URL, /deepseek-harness-latest-win-x64\.exe$/);
+});
+
+test("buildPlan：不给 url 时下载命令不带 --url（交给 host-watch 按 feed 解析）", () => {
+  const dest = path.join(tmpDir(), "pkg.exe");
+  const steps = buildPlan({ destFile: dest, installdir: path.join(os.tmpdir(), "host") });
+  assert.equal(steps[0].kind, "download");
+  assert.ok(!steps[0].command.includes("--url"), steps[0].command);
+  assert.ok(steps[0].command.includes("--dest"));
+  const withUrl = buildPlan({ url: "https://example.invalid/pkg.exe", destFile: dest, installdir: path.join(os.tmpdir(), "host") });
+  assert.ok(withUrl[0].command.includes('--url "https://example.invalid/pkg.exe"'));
 });

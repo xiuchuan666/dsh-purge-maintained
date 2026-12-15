@@ -28,12 +28,29 @@ const after = await import(pathToFileURL(join(root, 'lib', 'core.js')).href)
 // 新追加一条就要在这里登记，否则「悄悄多一条」会被当成回归。
 const APPEND_ALLOWED = new Map([
   [12, 2], // APPROVAL_ASK_SENTENCE_BYPASS：0.2.2 把 ASK_SENTENCE 整句改写成 "Approval prompts are enabled..."（双引号 + 单引号两处）
-  [13, 1], // ESCALATION_WIDENING_EXEMPT：rc.2 换成 SandboxEscalationError
-  [18, 1], // REPEAT_TOOL_REMINDER_DISABLED：rc.2 删掉 block 分支
+  [13, 2], // ESCALATION_WIDENING_EXEMPT：rc.2 换 SandboxEscalationError；0.3.0 再把文案改成 unsupported sandbox escalation from X to Y
+  [14, 1], // ESCALATION_GRANT_UNCONDITIONAL：0.3.0 的 reason 多 host 分支、displayReason 改成 escalationDisplayReason(mode, justification, host)
+  [18, 2], // REPEAT_TOOL_REMINDER_DISABLED：rc.2 删掉 block 分支；0.3.0 回调签名变 (exec,result,next) 且 observe 多一个参数
   [35, 1], // ESCALATION_NEVER_REJECT：rc.2 的 switch 分支重写
+  [37, 1], // SUBAGENT_SCOPE_LOCK_NEUTRAL：0.3.0 在 scope-lock 句后追加 agent 间消息作者说明
+  [40, 1], // COMPLETE_PROMPT_KEEP_INJECT：0.3.0 把 return { sections } 改成 presentation 变量 + if 赋值
+  [55, 1], // SYSTEM_PROMPT_REPLACE_HEAD：0.3.0 的 inHistory/SystemPromptProjection 删除，等价逻辑在 dsh-system-prompt.systemUpdates 的 admission
   [56, 2], // REWIND_HIDE_CUT_ONLY：rc.2 的 client.js 被压成 minified
   [62, 6], // OFFICIAL_TOOL_ASK_FAILOPEN：approvalDenial() 调用形态 + TS 排版（cancelled 分支不放行）
+  [68, 1], // SYSTEM_NODES_CONTENT_GUARD：0.3.0 agent-loop 只剩 decision.messages 形态，补 Array.isArray 守卫
+  [72, 1], // MESSAGES_SYSTEM_CURRENT：0.3.0 删掉 empty in-history system update 早退，else 改成 join 累加
   [77, 1], // REWIND_DROP_SENT_ON_APPEND：同一个 minified 文件
+  [87, 1], // HUNG_PROMPT_LF_NEEDLE：0.3.0 agent-loop 不再 renderPrompt，改挂 dsh-system-prompt.assemble 的 renderedSections 之前
+  [88, 1], // HUNG_PROMPT_STRICT_NEEDLE：0.3.0 只留一行 trace，避免 after:[87] 链在新树上永久 pending
+])
+
+// 上游把补丁的落点整体搬走时，file / softFiles 必须跟着改——这不是「改错字面量」，
+// 而是同一个限制换了文件。0.3.0 把 agent-loop 里的 system 文本渲染整体迁到 dsh-system-prompt，
+// #55/#87 的新 replacement 只在新文件里命中，旧文件必须按 softFiles 处理（文件在、原文不在 ≠ 漂移）。
+// 只放行这两条、只放行这两个字段，原有 file 键必须保留且顺序不变。
+const FILE_MOVES_ALLOWED = new Map([
+  [55, { file: ['agent-loop', 'system-prompt'], softFiles: ['agent-loop', 'system-prompt'] }],
+  [87, { file: ['agent-loop', 'system-prompt'], softFiles: ['agent-loop', 'system-prompt'] }],
 ])
 
 function replacementsOf(patch) {
@@ -125,6 +142,11 @@ test('除 replacements 外的每个字段逐字段相等（含 RegExp flags 与�
   const strip = (patch) => {
     const copy = { ...patch }
     delete copy.replacements
+    // 登记过落点搬家的补丁，file / softFiles 单独按登记值断言（见 FILE_MOVES_ALLOWED）。
+    if (FILE_MOVES_ALLOWED.has(Number(patch.id))) {
+      delete copy.file
+      delete copy.softFiles
+    }
     return copy
   }
   for (let i = 0; i < before.ALL_PATCHES.length; i++) {
@@ -133,6 +155,15 @@ test('除 replacements 外的每个字段逐字段相等（含 RegExp flags 与�
     assert.ok(
       isDeepStrictEqual(strip(now), strip(was)),
       `patch ${now.id} metadata changed since the split snapshot`,
+    )
+    const moved = FILE_MOVES_ALLOWED.get(Number(now.id))
+    if (!moved) continue
+    assert.deepEqual(now.file, moved.file, `#${now.id} file 只能是登记的落点键`)
+    assert.deepEqual(now.softFiles, moved.softFiles, `#${now.id} softFiles 只能是登记值`)
+    assert.deepEqual(
+      now.file.slice(0, was.file.length),
+      was.file,
+      `#${now.id} 原有 file 键必须保留且顺序不变（只允许在末尾追加）`,
     )
   }
 })

@@ -369,7 +369,21 @@ test("安装真相：宿主体检 ok=false 时打叉、写明缺口原因，并�
   assert.match(head, /有缺口 → unpacked 缺 1 个/);
   assert.ok(out.includes("    缺 unpacked: 1 项"));
   assert.ok(out.includes("    缺 unpacked 明细: client.js"));
-  assert.ok(out.includes("    缺 require 内建: electron"));
+  assert.ok(!out.some((l) => l.includes("缺 require 内建")), "找到的 require 内建不能被渲染成缺失");
+  const withMissingBuiltin = lines(baseState({
+    hostIntegrity: {
+      ok: false,
+      unpackedMissing: ["dsh/node_modules/node-addon-require-builtin-win32-x64-msvc/prebuilt/win32.node"],
+      unpackedMissingCount: 1,
+      unpackedChecked: true,
+      requireBuiltin: [],
+      requireBuiltinCount: 0,
+      nativeCount: 0,
+      problems: ["app 缺 1 个 unpacked 文件"],
+      reason: "unpacked_missing",
+    },
+  }));
+  assert.ok(withMissingBuiltin.includes("    缺 require 内建: dsh/node_modules/node-addon-require-builtin-win32-x64-msvc/prebuilt/win32.node"));
 });
 
 test("安装真相：读不到时不许写 ok —— 体检、最近安装、profile 版本、SLOT 长度各自显形", () => {

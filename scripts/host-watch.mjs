@@ -18,6 +18,7 @@ import http from "node:http";
 import https from "node:https";
 import { pipeline } from "node:stream/promises";
 import {
+  DEFAULT_FEED_URL,
   DEFAULT_URL,
   buildPlan,
   decideDetail,
@@ -25,6 +26,7 @@ import {
   defaultInstalldir,
   loadStateInfo,
   nextState,
+  parseFeed,
   parseHead,
   saveState,
   statePath,
@@ -57,7 +59,8 @@ if (has("--help") || has("-h")) {
 }
 
 const json = has("--json");
-const url = opt("--url", DEFAULT_URL);
+const explicitUrl = opt("--url", "");
+const feedUrl = opt("--feed", DEFAULT_FEED_URL);
 const home = opt("--home", os.homedir());
 const stateFile = opt("--state", statePath(home));
 const destOpt = opt("--dest", "");
@@ -124,6 +127,37 @@ async function request(target, options) {
   throw new Error("重定向超过 5 次（" + target + "）");
 }
 
+async function fetchText(target, idleTimeout) {
+  const hit = await request(target, { method: "GET", timeout: idleTimeout });
+  if (hit.status >= 400) {
+    const status = hit.status;
+    const text = hit.res.statusMessage || "";
+    hit.res.destroy();
+    throw new Error("HTTP " + status + (text ? " " + text : "") + "（" + hit.url + "）");
+  }
+  const chunks = [];
+  for await (const chunk of hit.res) chunks.push(chunk);
+  return Buffer.concat(chunks).toString("utf8");
+}
+
+/**
+ * 探测目标：显式 --url 优先；否则读官方 nightly feed 拿当前版本与安装包地址；
+ * 读不到（离线 / feed 改形状）退回 DEFAULT_URL —— 它在 0.3.0 时代已 404，只作兜底。
+ */
+async function resolveTarget() {
+  if (explicitUrl) return { url: explicitUrl, feed: null, source: "url" };
+  try {
+    const feed = parseFeed(await fetchText(feedUrl, timeout));
+    if (!feed || !feed.url) throw new Error("feed 里没有可用的安装包地址");
+    return { url: feed.url, feed, source: "feed" };
+  } catch (error) {
+    if (!json) {
+      console.warn("[watch] 读 feed 失败（" + (error && error.message ? error.message : error) + "），退回旧默认地址（上游可能已 404）");
+    }
+    return { url: DEFAULT_URL, feed: null, source: "fallback" };
+  }
+}
+
 function contentRangeTotal(headers) {
   const raw = headers && (headers["content-range"] || headers["Content-Range"]);
   const match = raw ? /\/(\d+)\s*$/.exec(String(raw)) : null;
@@ -167,7 +201,8 @@ async function headOf(target, idleTimeout) {
 async function runCheck() {
   const stateInfo = loadStateInfo(stateFile);
   const prev = stateInfo.state;
-  const hit = await headOf(url, timeout);
+  const target = await resolveTarget();
+  const hit = await headOf(target.url, timeout);
   const detail = decideDetail(prev, hit.head);
   const merged = nextState(prev, hit.head, { url: hit.url, status: detail.verdict });
   let saved = "";
@@ -214,6 +249,8 @@ async function runCheck() {
   }
 
   const head = hit.head;
+  console.log("[watch] 目标来源 " + target.source + (target.feed ? "：feed 版本 " + target.feed.version : ""));
+  if (target.feed && target.feed.sha512) console.log("[watch] feed sha512 " + target.feed.sha512.slice(0, 24) + "…（下载后可用它校验）");
   console.log("[watch] HEAD " + hit.url + " → HTTP " + hit.status + "（" + hit.via + "）");
   console.log("[watch] ETag: " + (head.etag || "（响应没给）") + "   上次: " + (prev && prev.etag ? prev.etag : "（无基线）"));
   if (head.lastModified || (prev && prev.lastModified)) {
@@ -246,9 +283,10 @@ async function runDownload() {
   const prev = stateInfo.state || null;
   let etag = prev && prev.etag ? String(prev.etag) : "";
   let expected = prev ? prev.contentLength : null;
-  let source = url;
+  const target = await resolveTarget();
+  let source = target.url;
   if (!etag) {
-    const probe = await headOf(url, timeout);
+    const probe = await headOf(target.url, timeout);
     etag = probe.head.etag || "";
     expected = probe.head.contentLength;
     source = probe.url;
@@ -338,7 +376,7 @@ function runPlan() {
   const stateInfo = loadStateInfo(stateFile);
   const etag = stateInfo.state && stateInfo.state.etag ? stateInfo.state.etag : "";
   const dest = destOpt || defaultDownloadDest(home, etag);
-  const steps = buildPlan({ url, destFile: dest, installdir });
+  const steps = buildPlan({ url: explicitUrl, destFile: dest, installdir });
   const shown = onlyRehearse ? steps.filter((step) => step.kind === "rehearse") : steps;
 
   if (json) {
@@ -347,7 +385,8 @@ function runPlan() {
         {
           ok: true,
           mode: "plan",
-          url,
+          url: explicitUrl || null,
+          urlSource: explicitUrl ? "url" : "nightly-feed",
           dest,
           installdir,
           statePath: stateFile,
@@ -363,6 +402,7 @@ function runPlan() {
 
   console.log("[plan] 只生成命令，不执行；宿主安装永远走 scripts/host-install.mjs（默认 dry-run）。");
   console.log("[plan] 下载落点 " + dest);
+  console.log("[plan] 安装包地址 " + (explicitUrl || "（下载时按 nightly feed 解析当前版本）"));
   for (const step of shown) {
     console.log("");
     console.log("[" + step.index + "/" + steps.length + "] " + step.kind + "  " + step.title);

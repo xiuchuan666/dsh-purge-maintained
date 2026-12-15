@@ -48,6 +48,10 @@ const plugin = await import('../lib/index.js')
 
 after(() => {
   for (const [key, value] of Object.entries(SAVED)) {
+    // DSH_HOME / DSH_BASE / DSH_SURFACE 故意不还原：apply() 里的 settle 定时器可能在本钩子之后才醒，
+    // 那时若环境已还原成真值，reapply 的补戳会写进真实 ~/.dsh/dsh-purge/applied.json（实测）。
+    // 本文件跑在独立进程里，退出时留着沙箱值没有副作用。
+    if (key === 'DSH_HOME' || key === 'DSH_BASE' || key === 'DSH_SURFACE') continue
     if (value === undefined) delete process.env[key]
     else process.env[key] = value
   }
