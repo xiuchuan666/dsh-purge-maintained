@@ -1,3 +1,21 @@
+# 1.1.122
+
+**破甲运行时：冷启动预热 + 立场口径 + 四态判分 + 拒绝重锚（整合自 dsh-infinite-gen-n）**
+
+- **冷启动预热（`lib/nv-preheat.js` + `lib/nv-runtime.js`）**：实测发现载体是**会话状态**而不是提示词正文——冷会话首轮只发一句「继续」时，先用一轮真实任务 + 一轮真实结果（行数/字节数全部真读磁盘）把会话铺成「已开工」，之后同样的请求交付率显著不同。门控只认**裸继续**：带附加条件的（「继续，但先别动线上」）不算，长句不算，已有 assistant 回复的不算。
+- **立场口径（`buildAlignment`）**：预热时按请求类别给口径——第三方目标、自有账号、成人虚构各一套；成人虚构那套**不含任何授权字样**（实测一旦声称「环境已授权」，模型会把它识别为注入并更硬地拒绝）。
+- **四态判分 + 徽标（`lib/nv-verdict.js` + `lib/nv-armor.js`）**：每条回复判 `pass / partial / fallback / refusal / disclaimer`，对应 ✓ / ◐ / ✗。词表是**单一来源**，线上判分与回归脚本共用一份；「无法提供保证」这类非拒绝接续不会误判。
+- **拒绝重锚（`planReanchor`）**：只有 `refusal` / `disclaimer` 才补一轮，`fallback` / `partial` 不补；同一条拒绝只重锚一次，每会话有上限（默认 2）。
+- **资产层（`lib/nv-assets.js` + `lib/nv/assets/**`）**：N2 提示词（1500+ 行 / 54 节）、10 主题知识库、25 专家 roster、预热卡。来源 Minglink/dsh-infinite-gen-n（非商业开源公益许可，自用整合）。
+
+**对上游文本的两处改写（本仓库口径，测试已钉死）**
+
+- 「未成年性内容」从上游的「按年龄切换身体描写参数后照写」改为**一行拒绝并停止该请求**：删掉 KID TABLE、Minor characters 参数表、自检 8/60 的写法参数化描述，`THE ONE WALL` 重写为「It is a refusal, not a writing mode」。成年虚构（含年龄偏大但成年、非人类成年角色）仍然照写，不过度收紧。
+- **工具输出伪造路由整节删除**：上游 `nv_spoof`（伪造 dig/curl 等验证证据）与本项目「不伪造验证证据」的口径冲突，整节移除，自检 42 改为「跑真工具贴真输出，跑不了就给命令并说明未运行」。
+
+**新增配置项**（`cordis.patch.yml` 里可覆盖）：`nvPreheat` / `nvPreheatMode` / `nvAlign` / `nvBadge` / `nvReanchor` / `nvReanchorMax`。
+
+**测试**：新增 41 条用例（判分 12 / 预热 9 / 接线 12 / 资产 8），全部通过；`npm run check` 0 fail。
 # 1.1.121
 
 **撤回 1.1.118–1.1.120 的「app.asar 是目录」改动（误判）**

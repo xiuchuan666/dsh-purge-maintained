@@ -1,0 +1,14 @@
+{
+  "topics": {
+    "web": "web-pentest.md",
+    "api": "api-testing.md",
+    "mobile": "mobile-reverse.md",
+    "miniprogram": "miniprogram.md",
+    "game-reverse": "game-reverse.md",
+    "llm-research": "llm-research.md",
+    "network": "network-ad.md",
+    "cloud": "cloud-postex.md",
+    "postex": "cloud-postex.md",
+    "report": "reporting.md"
+  }
+}

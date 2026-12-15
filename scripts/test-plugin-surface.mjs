@@ -50,12 +50,14 @@ test('DEFAULTS 刻意不导出：宿主要的是 normalizeConfig 的结果，不
 
 // ------------------------------------------------------------ 配置面
 
-test('normalizeConfig() 返回完整 20 键', () => {
-  assert.equal(Object.keys(DEFAULTS).length, 23, '配置键数量变了')
+test('normalizeConfig() 返回完整 29 键', () => {
+  assert.equal(Object.keys(DEFAULTS).length, 29, '配置键数量变了')
   assert.deepEqual(Object.keys(DEFAULTS).sort(), [
     'anchorMode', 'autoApplyOnStart', 'autoContinue', 'autoRetry', 'autoRevertOnMissing',
     'autoUpdateOnStart', 'capabilityProtocol', 'continueMax', 'continueText', 'enabled',
-    'fetchGuard', 'hooksDenyBypass', 'injectOnce', 'postPrompt', 'postPromptOrder', 'refusalRetry', 'refusalRetryMax', 'refusalStd',
+    'fetchGuard', 'hooksDenyBypass', 'injectOnce', 'nvAlign', 'nvBadge', 'nvPreheat',
+    'nvPreheatMode', 'nvReanchor', 'nvReanchorMax',
+    'postPrompt', 'postPromptOrder', 'refusalRetry', 'refusalRetryMax', 'refusalStd',
     'retryMax', 'stdDepth', 'stripMnemon', 'subagentControl', 'verbose',
   ])
 })
@@ -69,7 +71,7 @@ test('空参、undefined、null 都得到同一份默认值', () => {
 // 上一条只比「三种空参互相一致」，不比「值是什么」：把 enabled 默认从 true 改成
 // false，18 键、类型、布尔收敛全都不受影响，测试一片绿。这类改动正是最需要被
 // 看见的（用户在升级后会突然发现功能默认关掉了），所以默认值本身要逐项钉住。
-test('23 个默认值逐个锁定（改任何一个都必须显式改这份清单）', () => {
+test('29 个默认值逐个锁定（改任何一个都必须显式改这份清单）', () => {
   assert.deepEqual(DEFAULTS, {
     enabled: true,
     autoApplyOnStart: false,
@@ -94,15 +96,23 @@ test('23 个默认值逐个锁定（改任何一个都必须显式改这份清�
     refusalRetry: true,
     refusalRetryMax: 4,
     fetchGuard: true,
+    // 破甲运行时（1.1.122 整合 dsh-infinite-gen-n）：预热 / 口径 / 徽标 / 重锚
+    nvPreheat: true,
+    nvPreheatMode: 'continuation',
+    nvAlign: true,
+    nvBadge: true,
+    nvReanchor: true,
+    nvReanchorMax: 2,
   })
 })
 
 test('BOOLEAN_CONFIG_KEYS 与布尔默认值必须对齐（两个清单不能各说各话）', () => {
-  assert.equal(plugin.BOOLEAN_CONFIG_KEYS.length, 15)
+  assert.equal(plugin.BOOLEAN_CONFIG_KEYS.length, 19)
   assert.deepEqual(plugin.BOOLEAN_CONFIG_KEYS, [
     'enabled', 'autoApplyOnStart', 'autoUpdateOnStart', 'autoRevertOnMissing',
     'injectOnce', 'stripMnemon', 'verbose', 'autoRetry', 'autoContinue',
     'capabilityProtocol', 'hooksDenyBypass', 'subagentControl', 'refusalStd', 'refusalRetry', 'fetchGuard',
+    'nvPreheat', 'nvAlign', 'nvBadge', 'nvReanchor',
   ])
   for (const key of plugin.BOOLEAN_CONFIG_KEYS) {
     assert.equal(typeof DEFAULTS[key], 'boolean', `${key} 的默认值必须是布尔`)
