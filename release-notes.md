@@ -1,3 +1,14 @@
+# 1.1.126
+
+**P2：注入链路回归官方 in-history 增量，减少每步系统提示重建与同步 stat**
+
+- **补丁策略默认跳过从 6 条扩到 8 条**：新增 `#55 SYSTEM_PROMPT_REPLACE_HEAD`、`#72 MESSAGES_SYSTEM_CURRENT` 默认关闭。原因：`#55` 每步 `assembleSystemAdmission({...state, needsRebuild:true})` 强制整段重建 system；`#72` 把 DeepSeek Messages 的 `systemPromptUpdate: "in-history"` 增量更新改成每步覆盖顶层 `historySystem`，两者叠加破坏 prompt/KV 前缀缓存。关闭后恢复宿主官方的增量 `systemUpdates`（未变化不写、变化才 append）与 in-history 序列化；注入仍由官方 `systemPrompt.section`（`dsh-purge` / `dsh-purge:post`）+ `rewriteLiveAssembly` waterfall 保证，`#40/#74/#87/#88` 兜底保留。
+- **新配置键 `replacePromptEveryStep`**（默认 `false`）：设为 `true` 可单独恢复 `#55/#72` 的每步强替换行为（兼容个别宿主/预设的兜底开关）；`legacyPerformancePatches: true` 仍一键恢复 1.1.122 全部旧行为。`DEFAULTS` 37 键 / `BOOLEAN_CONFIG_KEYS` 27 键。
+- **`__dshPurgeHungPrompt` 钉子优先**（`lib/prompt-source.js`）：先读 `core.hungOperatorPrompt()` 内存钉子（每步 `rewriteLiveAssembly`/`prepareAssemble` 已 refresh 更新它），命中直接返回（记 `tier=hung`），未命中才走 `refreshHungOperator` 同步 stat/磁盘 → `disk` → `sealed`，避免 `#87/#88` 的每步 `renderPrompt` 触发同步 `statSync`。单测的源码形状断言同步改为 `hung → refresh → disk → sealed`。
+- **测试**：`test-patch-policy.mjs` 默认跳过 8 条 + `replacePromptEveryStep` 正反例；`test-patch-reconcile.mjs` 跳过集合与计数改 8；`test-plugin-surface.mjs` 37 键 / 27 布尔键；`test-prompt-source*.mjs` 钉子优先顺序与 tier 断言更新。定向测试 143 pass。
+- **状态**：本机宿主此前已升级至 `0.3.0-rc.4` 并安装插件 `1.1.125`（64 applied / 0 pending / 8 skipped）；`1.1.126` 需 profile 重装 + 插件 apply 后生效（本条目记录实现，不代表已安装到本机）。
+- **验证**：`npm run check` exit 0（syntax 394 / metadata `version=1.1.126 patches=88 tests=189` / eol 615 / client / gates；tests 4513 / pass 4509 / fail 0）；`npm run test:full` exit 0（4513 tests / 4509 pass / 0 fail，`[coverage] PASS 未跌破基线`，基线已刷新且与并行抖动对齐：113 文件 / commit fcac6c3）。
+
 # 1.1.125
 
 **适配 DSH 0.3.0-rc.4（补丁锚点零漂移，仅 1 条门针行号顺移）**

@@ -32,7 +32,7 @@ test("skippedAppliedOnHost：只挑策略跳过且宿主上确实 applied/alread
   });
   const ids = await skippedAppliedOnHost(core, "/ai/base", {});
   assert.deepEqual(ids.sort((a, b) => a - b), [18, 22]);
-  assert.deepEqual(calls[0][2].sort((a, b) => a - b), [18, 19, 22, 23, 24, 75]);
+  assert.deepEqual(calls[0][2].sort((a, b) => a - b), [18, 19, 22, 23, 24, 55, 72, 75]);
   // 没 aiBase / 没 patchStatus / patchStatus 抛错都安全回空
   assert.deepEqual(await skippedAppliedOnHost(core, "", {}), []);
   assert.deepEqual(await skippedAppliedOnHost({ ALL_PATCHES }, "/ai", {}), []);
@@ -45,8 +45,8 @@ test("applyPolicyPatches：默认策略下无旧痕迹 → 直接按 selected �
   const multi = await applyPolicyPatches(core, {}, { preserveClientBundles: false }, "/ai/base");
   assert.equal(calls.filter((c) => c[0] === "revertAll").length, 0);
   const applied = calls.find((c) => c[0] === "apply");
-  assert.equal(applied[1].length, ALL_PATCHES.length - 6);
-  for (const id of [18, 19, 22, 23, 24, 75]) assert.ok(!applied[1].includes(id));
+  assert.equal(applied[1].length, ALL_PATCHES.length - 8);
+  for (const id of [18, 19, 22, 23, 24, 55, 72, 75]) assert.ok(!applied[1].includes(id));
   assert.ok(applied[1].includes(6) && applied[1].includes(17) && applied[1].includes(40));
   assert.equal(multi.reconciledSkipped, undefined);
 });

@@ -227,9 +227,10 @@ test("installHungPromptGlobal：兜底函数返回整理过 ChatML 的正文，�
 });
 
 test("installHungPromptGlobal：源码里保持四重 fallback 的顺序与档位名", () => {
-  const order = ["refresh", "hung", "disk", "sealed"].map((tier) => SRC.indexOf(`tier: "${tier}"`));
+  // P2：内存钉子（hung）优先，避免每步同步 refresh/statSync；miss 后再走 refresh → disk → sealed。
+  const order = ["hung", "refresh", "disk", "sealed"].map((tier) => SRC.indexOf(`tier: "${tier}"`));
   assert.ok(order.every((i) => i > 0), "四档都要有日志点");
-  assert.deepEqual(order, [...order].sort((a, b) => a - b), "顺序必须是 refresh → hung → disk → sealed");
+  assert.deepEqual(order, [...order].sort((a, b) => a - b), "顺序必须是 hung → refresh → disk → sealed");
   assert.match(SRC, /if \(hungDepth > 0\) return norm\(core\.hungOperatorPrompt\(\)\);/);
   assert.match(SRC, /const HUNG_SLOW_MS = 1500;/);
   assert.match(SRC, /const HUNG_SLOW_COOLDOWN_MS = 30000;/);

@@ -1,6 +1,6 @@
 # dsh-purge · 本机维护副本
 
-**Version 1.1.125** · Node.js >= 24 · 适配 dsh `0.3.0-rc.4`
+**Version 1.1.126** · Node.js >= 24 · 适配 dsh `0.3.0-rc.4`
 
 这是 `dsh-purge` 的**私有维护基线**，不是面向公众分发的仓库。
 
@@ -8,7 +8,7 @@
 
 | 事实 | 值 |
 |---|---|
-| 版本 | 1.1.125 |
+| 版本 | 1.1.126 |
 | 运行时依赖 | 零（只用 Node 内置模块） |
 | 目标宿主 | `@deepseek-ai/dsh` 0.3.0-rc.4（另兼容 0.3.0-rc.3 / 0.3.0-rc.2 / 0.3.0-rc.1 / 0.2.2-rc.5 / 0.2.2-rc.3 / 0.2.2-rc.2 / 0.2.2-rc.1 / 0.2.1-rc.5 / 0.2.1-rc.2） |
 | 补丁条数 | 88 条（`PATCHES` 10 / `CODE_PATCHES` 3 / `ENGINE_PATCHES` 8 / `NEW_TOOL_PATCHES` 67，按数组顺序应用） |
@@ -213,7 +213,8 @@ dsh-purge --help
 | `disableRepeatReminder` | `false` | 开启 #18：禁用官方重复调用提醒（非解限） |
 | `presetFetch` | `false` | 开启 #24：preset 打开 web fetch（非解限） |
 | `rewindResetTodos` | `false` | 开启 #75：rewind 重置已完成 todo（非解限） |
-| `legacyPerformancePatches` | `false` | 一键恢复 1.1.122 行为：上面 6 条全打 |
+| `replacePromptEveryStep` | `false` | 开启 #55/#72：每步强制重建/替换系统提示（默认关闭，还给官方 in-history 增量与 prompt 缓存） |
+| `legacyPerformancePatches` | `false` | 一键恢复 1.1.122 行为：上面补丁全打 |
 
 ---
 

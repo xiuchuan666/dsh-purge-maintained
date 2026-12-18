@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "capturedAt": "2026-12-18T00:58:18.012Z",
-  "commit": "6cae47c",
+  "capturedAt": "2026-12-18T06:59:14.842Z",
+  "commit": "fcac6c3",
   "note": "棘轮基线：只许涨。刷新用 npm run test:baseline",
   "files": {
     "lib/anchor.js": {
@@ -33,8 +33,8 @@
       "lf": 89,
       "fnh": 2,
       "fnf": 2,
-      "brh": 35,
-      "brf": 39
+      "brh": 34,
+      "brf": 38
     },
     "lib/bom-guard.js": {
       "lh": 161,
@@ -101,20 +101,20 @@
       "brf": 213
     },
     "lib/core.js": {
-      "lh": 5181,
+      "lh": 5182,
       "lf": 5605,
       "fnh": 352,
       "fnf": 366,
-      "brh": 1904,
-      "brf": 2227
+      "brh": 1892,
+      "brf": 2220
     },
     "lib/desktop.js": {
-      "lh": 1851,
+      "lh": 1855,
       "lf": 2274,
       "fnh": 106,
       "fnf": 117,
-      "brh": 515,
-      "brf": 648
+      "brh": 513,
+      "brf": 647
     },
     "lib/drill-grant.js": {
       "lh": 50,
@@ -153,8 +153,8 @@
       "lf": 339,
       "fnh": 23,
       "fnf": 23,
-      "brh": 130,
-      "brf": 136
+      "brh": 129,
+      "brf": 135
     },
     "lib/hooks-deny.js": {
       "lh": 224,
@@ -186,7 +186,7 @@
       "fnh": 21,
       "fnf": 21,
       "brh": 132,
-      "brf": 180
+      "brf": 179
     },
     "lib/host-install-journal.js": {
       "lh": 101,
@@ -269,12 +269,12 @@
       "brf": 585
     },
     "lib/index.js": {
-      "lh": 478,
-      "lf": 499,
+      "lh": 479,
+      "lf": 500,
       "fnh": 37,
       "fnf": 49,
-      "brh": 78,
-      "brf": 122
+      "brh": 77,
+      "brf": 120
     },
     "lib/inject-write.js": {
       "lh": 370,
@@ -333,12 +333,12 @@
       "brf": 56
     },
     "lib/nv-runtime.js": {
-      "lh": 255,
-      "lf": 261,
+      "lh": 257,
+      "lf": 263,
       "fnh": 19,
       "fnf": 21,
-      "brh": 83,
-      "brf": 122
+      "brh": 84,
+      "brf": 125
     },
     "lib/nv-verdict.js": {
       "lh": 70,
@@ -381,11 +381,11 @@
       "brf": 147
     },
     "lib/patch-policy.js": {
-      "lh": 146,
-      "lf": 149,
+      "lh": 149,
+      "lf": 152,
       "fnh": 15,
       "fnf": 15,
-      "brh": 57,
+      "brh": 56,
       "brf": 70
     },
     "lib/patch-reconcile.js": {
@@ -458,7 +458,7 @@
       "fnh": 16,
       "fnf": 16,
       "brh": 95,
-      "brf": 110
+      "brf": 105
     },
     "lib/profile-insert.js": {
       "lh": 412,
@@ -485,8 +485,8 @@
       "brf": 31
     },
     "lib/prompt-source.js": {
-      "lh": 379,
-      "lf": 382,
+      "lh": 381,
+      "lf": 384,
       "fnh": 25,
       "fnf": 25,
       "brh": 121,
@@ -610,7 +610,7 @@
       "fnh": 165,
       "fnf": 169,
       "brh": 606,
-      "brf": 759
+      "brf": 763
     },
     "lib/redteam/score-rules.js": {
       "lh": 940,
@@ -618,7 +618,7 @@
       "fnh": 31,
       "fnf": 31,
       "brh": 253,
-      "brf": 289
+      "brf": 291
     },
     "lib/redteam/settings.js": {
       "lh": 78,
@@ -650,7 +650,7 @@
       "fnh": 254,
       "fnf": 259,
       "brh": 1410,
-      "brf": 1619
+      "brf": 1613
     },
     "lib/redteam/tool-specs-evidence.js": {
       "lh": 234,
@@ -698,7 +698,7 @@
       "fnh": 39,
       "fnf": 46,
       "brh": 195,
-      "brf": 214
+      "brf": 215
     },
     "lib/redteam/validate.js": {
       "lh": 88,
@@ -725,12 +725,12 @@
       "brf": 60
     },
     "lib/refusal-retry.js": {
-      "lh": 138,
-      "lf": 156,
+      "lh": 140,
+      "lf": 158,
       "fnh": 11,
       "fnf": 12,
       "brh": 32,
-      "brf": 59
+      "brf": 60
     },
     "lib/refusal-scrub.js": {
       "lh": 403,

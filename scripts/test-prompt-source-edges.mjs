@@ -277,9 +277,10 @@ test("源码形状：四层顺序、熔断阈值、重入保护、以及「永�
   };
   assert.ok(at('const HUNG_SLOW_MS = 1500;') < at('const HUNG_SLOW_COOLDOWN_MS = 30000;'));
   assert.ok(at('const HUNG_SLOW_MS = 1500;') < at('tier: "breaker"'));
-  // 四层兜底的顺序就是注释里写的 1)2)3)4)，换顺序会让「先读到旧钉子」这类问题复发
-  assert.ok(at('tier: "refresh"') < at('tier: "hung"'));
-  assert.ok(at('tier: "hung"') < at('tier: "disk"'));
+  // P2 起内存钉子优先（每步 rewriteLiveAssembly/prepareAssemble 已 refresh 更新它），未命中才走磁盘 refresh；
+  // 其余兜底顺序保持 hung → refresh → disk → sealed。
+  assert.ok(at('tier: "hung"') < at('tier: "refresh"'));
+  assert.ok(at('tier: "refresh"') < at('tier: "disk"'));
   assert.ok(at('tier: "disk"') < at('tier: "sealed"'));
   assert.ok(at('tier: "sealed"') < at('tier: "empty"'));
   // 重入保护必须在熔断之前：同一轮里再进来只回内存钉子，绝不再走磁盘
