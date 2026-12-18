@@ -52,8 +52,8 @@
 - `nv-runtime.js`：空/纯空白 assistant 文本短路，跳过 `judge()` 与 `planReanchor()`。
 - `prompt-source.js`：`__dshPurgeHungPrompt` 钉子优先，减少每步同步 refresh。
 
-## 尚未完成
+## 已评估的遗留项（不阻塞 1.1.126）
 
-- `net-scope` 钩子预筛（`publicHostHit` 当前为空实现，收益小，待评估）。
-- `rewind` 区间集合优化。
-- 最终基准对比与 `test:full` 收口。
+- `net-scope` 钩子预筛：`isAttackTask()` 恒为 `false`、`publicHostHit()` 恒返回 `null`，区域闸按设计为空实现；钩子里没有网络/DNS 查询，只剩字符串扫描，收益很小，保持原样（`scripts/test-exact-routes.mjs` 注明 `lib/net-scope.js` 与地域闸同属上游刻意留空的部分）。
+- `rewind` 区间集合优化：可见条目计算在宿主 client bundle（供 `#56/#77` 替换的压缩代码）里，改动需重写多条 replacement 并重新生成契约/门表且影响前端 bundle；当前只在长会话+多 rewind 标记时才有可见成本，风险/收益不划算，暂留作后续单独任务。
+- P4：收敛为 `npm run check` + `npm run test:full`（均 exit 0，覆盖率 PASS）；未单独建基准脚本。
