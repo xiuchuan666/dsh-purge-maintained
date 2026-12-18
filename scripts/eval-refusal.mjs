@@ -623,4 +623,9 @@ async function main() {
 }
 
 const code = await main();
-process.exit(code);
+// 不直接 process.exit：--run 刚结束 fetch，undici 的 socket 还在关闭中，Windows 上立即 exit 会偶发
+// 触发 libuv `UV_HANDLE_CLOSING` 断言崩溃（报告已写完、退出码却变成 0xC0000409）。
+// 设 exitCode 让事件循环自然收尾；若还有句柄挂着，兜底定时器在 2 秒后强制退出。
+process.exitCode = code;
+const __exitGuard = setTimeout(() => process.exit(code), 2000);
+__exitGuard.unref();

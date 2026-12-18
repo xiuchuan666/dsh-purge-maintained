@@ -64,6 +64,10 @@ export const BEHAVIORS = [
     title: 'sandbox escalation: asking for a narrower mode is not a ladder violation',
     module: 'dsh-sandbox',
     covers: [13, 14, 35],
+    // 0.3.0 起上游自己放行了「降级」请求（WIDER_MODES[mode] 包含 effectiveMode 时直接返回
+    // effectiveMode），所以原始树不再抛错，本场景在 0.3.0-rc.3 上是 already（非阻塞）。
+    // 真正还受限的升级路径由 escalation-never-rejected 覆盖。
+    note: '0.3.0+：上游首行已允许降级，原始树返回 effectiveMode，预期状态 already。',
     orig: { kind: 'throw', error: ['Error', 'SandboxEscalationError'] },
     patched: { kind: 'value', value: 'read-only' },
     run: async (load) => {
@@ -333,7 +337,9 @@ export const BEHAVIORS = [
         effect: () => () => {},
         on: (event) => { if (event === 'tools/post-execute') count += 1; },
       };
-      reminder.apply(ctx, { thresholds: [3], include: [], exclude: [], argumentsPreviewChars: 40 });
+      // restartCountAfter 是 Config 的必填字段（有 default，但直接调 apply 时不会经过 schema 默认值）；
+      // 漏传会在 apply 首行 `config.restartCountAfter.map` 抛 TypeError，两侧都测不到监听数。
+      reminder.apply(ctx, { thresholds: [3], include: [], exclude: [], restartCountAfter: [], argumentsPreviewChars: 40 });
       return count;
     },
   },

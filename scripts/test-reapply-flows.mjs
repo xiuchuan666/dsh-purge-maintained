@@ -24,6 +24,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 const ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url)))
 const REAL = path.join(ROOT, 'lib', 'reapply.js')
 const SOURCE = fs.readFileSync(REAL, 'utf8')
+const POLICY = fs.readFileSync(path.join(ROOT, 'lib', 'patch-policy.js'), 'utf8')
 
 const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), 'dshpurge-reapplyflow-'))
 test.after(() => {
@@ -72,6 +73,7 @@ async function loadIsolated(answers = {}, version = '1.1.94') {
   const pkg = path.join(sandbox, `pkg-${seq}`)
   fs.mkdirSync(path.join(pkg, 'lib'), { recursive: true })
   fs.writeFileSync(path.join(pkg, 'lib', 'reapply.js'), SOURCE, 'utf8')
+  fs.writeFileSync(path.join(pkg, 'lib', 'patch-policy.js'), POLICY, 'utf8')
   fs.writeFileSync(path.join(pkg, 'lib', 'core.js'), STUB_CORE, 'utf8')
   if (version === null) {
     // 不写 package.json，测 pluginVersion() 的 catch

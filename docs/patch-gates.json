@@ -276,7 +276,7 @@
       "patch": 47,
       "name": "ANTHROPIC_OAUTH_NO_CLAUDE_IDENTITY",
       "rel": "../@earendil-works/pi-ai/dist/api/anthropic-messages.js",
-      "line": 1024,
+      "line": 1036,
       "needle": "// For OAuth tokens, we MUST include Claude Code identity"
     },
     {
@@ -563,9 +563,9 @@
       "needle": "if (!allowedRoutes.some((route) => route.model === request.model)) throw new SubagentError(`child LLM route \"${provider.id}/${request.model}\" is not allowed by the current subagent model selection setting`, \"MODEL_ROUTE_NOT_ALLOWED\");"
     }
   ],
-  "capturedAt": "2026-12-14T11:42:12.571Z",
+  "capturedAt": "2026-12-18T02:01:16.310Z",
   "tree": {
-    "dir": "C:\\Projects\\active\\dsh-purge-maintained\\.tmp-rc2\\asar\\dsh\\node_modules\\@deepseek-ai",
-    "version": "0.3.0-rc.2"
+    "dir": "D:\\dsh工作区\\开发工作区\\dsh-purge-maintained\\.tmp-rc4\\asar\\dsh\\node_modules\\@deepseek-ai",
+    "version": "0.3.0-rc.4"
   }
 }

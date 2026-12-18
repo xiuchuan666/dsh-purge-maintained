@@ -127,7 +127,10 @@ function versionOf(dir) {
 //     'passes' without ever trying to patch them.
 function defaultWorkRoot(baseline, version) {
   const slug = version && version !== 'unknown' ? version.split('.').join('-') : 'work';
-  return path.join(ROOT, '.tmp-tree', 'rehearse-' + slug, 'work');
+  // 末级目录必须叫 node_modules：副本里的裸导入（zod / @deepseek-ai/cordis ...）从包目录逐级向上
+  // 找 node_modules，目录名是 work 时 Node 会去找 work/node_modules 而不是 work 本身，behaviour 对拍
+  // 会整片变成 Cannot find package（rc.3 实测 10 条 broken）。与真机布局 <dsh>/node_modules/@deepseek-ai 对齐。
+  return path.join(ROOT, '.tmp-tree', 'rehearse-' + slug, 'node_modules');
 }
 
 // Which packages does the registry reach by walking out of @deepseek-ai? Ask the baseline, where every
@@ -150,6 +153,46 @@ function outsidePackages(baseline) {
   return Array.from(out);
 }
 
+// Sibling runtime dependencies (zod, yaml, diff, @earendil-works/pi-schema ...) live next to
+// @deepseek-ai in the real host's node_modules. The copy only carries the registry's target
+// packages, so behaviour/surfaces steps that import a patched module fail with
+// "Cannot find package 'zod'" unless those siblings are reachable from the work root.
+// Link them (junctions on Windows, symlinks elsewhere) instead of copying hundreds of MB;
+// nothing here is ever written to by the registry, and the link only feeds module resolution.
+function linkSiblingDependencies(baseline, root) {
+  const parent = path.dirname(baseline);
+  const linked = [];
+  let entries = [];
+  try { entries = fs.readdirSync(parent, { withFileTypes: true }); } catch { return linked; }
+  const linkOne = (label, from, to) => {
+    if (fs.existsSync(to)) return;
+    try {
+      fs.symlinkSync(from, to, 'junction');
+      linked.push(label);
+    } catch {
+      // 链接失败不阻断：缺依赖会让 behaviour 明确报 missing，而不是静默通过。
+    }
+  };
+  for (const e of entries) {
+    if (e.name.startsWith('.') || e.name === path.basename(baseline)) continue;
+    if (!e.isDirectory() && !e.isSymbolicLink()) continue;
+    const from = path.join(parent, e.name);
+    const to = path.join(root, e.name);
+    if (e.name.startsWith('@') && fs.existsSync(to)) {
+      // 该 scope 目录已经由 mirrored 创建（例如 @earendil-works/pi-ai）：逐个子包补齐。
+      let kids = [];
+      try { kids = fs.readdirSync(from, { withFileTypes: true }); } catch { continue; }
+      for (const k of kids) {
+        if (!k.isDirectory() && !k.isSymbolicLink()) continue;
+        linkOne(e.name + '/' + k.name, path.join(from, k.name), path.join(to, k.name));
+      }
+    } else {
+      linkOne(e.name, from, to);
+    }
+  }
+  return linked;
+}
+
 // The patched copy: never patch the baseline in place, or the second run has nothing to prove.
 function prepareWorkRoot(baseline, root) {
   if (path.resolve(root) === path.resolve(baseline)) usage('--work must not be the baseline tree');
@@ -162,7 +205,8 @@ function prepareWorkRoot(baseline, root) {
     fs.cpSync(path.join(path.dirname(baseline), rel), path.join(root, rel), { recursive: true });
     return rel.split(path.sep).join('/');
   });
-  return { workBase: workBase, mirrored: mirrored };
+  const linked = linkSiblingDependencies(baseline, root);
+  return { workBase: workBase, mirrored: mirrored, linked: linked };
 }
 
 function readMaybe(file) {
@@ -447,6 +491,7 @@ async function main() {
   const prepared = prepareWorkRoot(baseline, root);
   const work = prepared.workBase;
   if (prepared.mirrored.length) console.log('[rehearse] mirrored ' + prepared.mirrored.join(', '));
+  if (prepared.linked && prepared.linked.length) console.log('[rehearse] linked ' + prepared.linked.length + ' sibling dependencies into work root');
   const steps = [];
   // --no-boot and --skip boot are the same question asked twice: both must show up as skipped
   // steps in the report, because 'all green' after skipping the boot probe is a lie by omission.
@@ -461,7 +506,7 @@ async function main() {
   if (wanted('boot')) steps.push(probeStep(probeBoot({ treeDir: work, exe: args.exe, timeoutMs: BOOT_TIMEOUT_MS })));
   const skipped = STEP_IDS.filter((id) => !wanted(id));
   const verdict = lib.summarizeRehearsal(steps);
-  const report = { schema: lib.REHEARSE_SCHEMA, kind: 'dsh-rehearse', capturedAt: new Date().toISOString(), baseline: baseline, baselineVersion: version, work: work, mirrored: prepared.mirrored, skipped: skipped, steps: steps, verdict: verdict };
+  const report = { schema: lib.REHEARSE_SCHEMA, kind: 'dsh-rehearse', capturedAt: new Date().toISOString(), baseline: baseline, baselineVersion: version, work: work, mirrored: prepared.mirrored, linked: prepared.linked || [], skipped: skipped, steps: steps, verdict: verdict };
   console.log('');
   for (const line of lib.renderRehearsal(report, { limit: args.limit })) console.log(line);
   if (args.json) {

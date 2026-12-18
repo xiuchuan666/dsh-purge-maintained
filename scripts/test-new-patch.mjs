@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
 // What breaks this script:
 // - it invents a location when the needle is missing, so the draft anchors on the wrong line and
@@ -12,7 +13,8 @@ import { spawnSync } from 'node:child_process';
 // - --patch cannot re-anchor a patch whose own pattern is dead (the #12 case) and just gives up.
 // Each test below pins one of those.
 
-const root = path.resolve(new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
+// pathname 是百分号编码的（仓库路径含中文/空格时 spawn 直接 ENOENT），必须走 fileURLToPath。
+const root = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 const cli = path.join(root, 'scripts', 'new-patch.mjs');
 
 function run(args, cwd) {

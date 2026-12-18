@@ -19,6 +19,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { fileURLToPath } from "node:url";
 import {
 	extractEmbeddedFragment, extractFragment, fragmentDrift, structureProblems,
 	DRILL_BEGIN, DRILL_END,
@@ -169,7 +170,8 @@ test("fragmentDrift：重嵌之后恢复同步", () => {
 
 // ------------------------------------------------------- 校验器脚本
 
-const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1")), "..");
+// pathname 是百分号编码的（仓库路径含中文/空格时 spawn 直接 ENOENT），必须走 fileURLToPath。
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const checkPath = path.join(repoRoot, "scripts", "check-client.mjs");
 
 test("check-client：真实仓库必须通过（兼验两个抽取算法一致）", () => {

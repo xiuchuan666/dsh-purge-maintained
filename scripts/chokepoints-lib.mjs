@@ -310,6 +310,32 @@ const UPSTREAM = {
   "dsh-plugin-manager": { via: "dsh-user-approval", why: "唯一闸门是 approveEscalation 那次审批；审批服务已被补丁改成 never/自动放行" },
 };
 
+/**
+ * 已人工复核、确认「只读策略、不拦人」的站点白名单。
+ *
+ * 键：`<shape>|<pkg>|<rel>:<line>`（行号也钉住：上游重排后同包同形状的命中会换行，
+ * 换了行号就重新变回候选缺口，逼人重新看一眼，而不是一条包级豁免永久生效）。
+ * 每条都要有复核结论：为什么它看起来像闸门、实际为什么不构成限制。
+ *
+ * rc.3 实测（2026-12-16，dsh-api-workspace-files 自 rc.1 起三版逐字节相同）：
+ *   - 命中行是 `workspaceRoot: ctx.sandboxPolicy.resolve({ session }).workspaceRoot`
+ *     与 `... ?? ctx.sandboxPolicy.workspaceRoot`：只是读「工作区根目录」路径给文件预览/
+ *     目录浏览用（包注释：read-only file previews, workspace directory listings）。
+ *   - 两处都只取 `.workspaceRoot` 字段，从不读 `.mode`，没有任何 throw / deny 分支；
+ *     包内唯一带 `mode` 的命中是 `@Remote({ mode: "stream" })` 装饰器，与沙箱无关。
+ *   - 该服务不是沙箱闸门，给它打补丁没有可解除的限制，所以记 ignored 而非 gaps。
+ */
+const REVIEWED_NON_GATES = new Map([
+  [
+    "sandbox-policy|dsh-api-workspace-files|dsh-api-workspace-files/lib/index.js:572",
+    "只读 workspaceRoot 路径（文件预览/目录浏览用），不读 mode、无拒绝分支，不是限制闸门",
+  ],
+  [
+    "sandbox-policy|dsh-api-workspace-files|dsh-api-workspace-files/lib/index.js:578",
+    "只读 workspaceRoot 路径（同上，stored session 分支），不读 mode、无拒绝分支，不是限制闸门",
+  ],
+]);
+
 /** 这些形状会因上游短路而失效；throw / inject-decl / approval-call 不受影响。 */
 const SHORT_CIRCUITABLE = new Set(["sandbox-policy", "sandbox-confine", "mode-literal", "deny-throw", "escalation-call"]);
 
@@ -409,6 +435,11 @@ export function correlate(hits, dump, covered, shortCircuits = new Map()) {
           ? { via: UPSTREAM[pkg].via, why: UPSTREAM[pkg].why, covered: covered.has(UPSTREAM[pkg].via) }
           : null,
         sample: arr.slice(0, 3).map((h) => h.rel + ":" + h.line + "  " + h.text),
+        // 人工复核过的非闸门站点：只在包内「全部命中行都被复核过」时整组降级为 ignored，
+        // 只要还有一行没复核，这组仍按原样进 gaps 候选（宁可多报）。
+        reviewedNonGate: arr.every((h) => REVIEWED_NON_GATES.has(shape + "|" + pkg + "|" + h.rel + ":" + h.line))
+          ? REVIEWED_NON_GATES.get(shape + "|" + pkg + "|" + arr[0].rel + ":" + arr[0].line)
+          : "",
       });
     }
   }
@@ -437,6 +468,10 @@ export function findGaps(rows) {
     }
     if (r.covered) {
       ignored.push(Object.assign({}, r, { reason: "已有补丁覆盖" }));
+      continue;
+    }
+    if (r.reviewedNonGate) {
+      ignored.push(Object.assign({}, r, { reason: "人工复核非闸门：" + r.reviewedNonGate }));
       continue;
     }
     if (SHORT_CIRCUITABLE.has(r.shape)) {
@@ -605,6 +640,11 @@ export function findSiteGaps(coveredSites, { shapes = SHAPES, shortCircuits = ne
       ignored.push(Object.assign({}, site, {
         reason: "已被 " + site.coveredBy + " 覆盖（Δ" + site.distance + "）",
       }));
+      continue;
+    }
+    const reviewed = REVIEWED_NON_GATES.get(shape + "|" + pkg + "|" + site.rel + ":" + site.line);
+    if (reviewed) {
+      ignored.push(Object.assign({}, site, { reason: "人工复核非闸门：" + reviewed }));
       continue;
     }
     if (SHORT_CIRCUITABLE.has(shape)) {

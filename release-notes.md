@@ -1,3 +1,49 @@
+# 1.1.125
+
+**适配 DSH 0.3.0-rc.4（补丁锚点零漂移，仅 1 条门针行号顺移）**
+
+- **宿主变更面**：`verify-target --pad` 对 rc.4 树：**88 条补丁 0 drifted**（would-apply 69 / settled 5 / no-file 7 / na 7，与 rc.3 基线一致）；`patch:contracts --check` 对 rc.3 旧契约表 88 条 **ok 69 / missing 0 / ambiguous 0 / na 19**（锚点命中逐条一致）。
+- **基线重钉**：`docs/patch-contracts.json` 重钉 reference `0.3.0-rc.4` / root `.tmp-rc4/asar`（88 条 / 275 条针 / 99 anchors，patches 段与 rc.3 逐字节相同）；`docs/patch-gates.json` 重钉 rc.4：`present 60 / missing 0 / skipped 28`，88 行中仅 `#47 ANTHROPIC_OAUTH_NO_CLAUDE_IDENTITY` 的 `../@earendil-works/pi-ai/dist/api/anthropic-messages.js` 行号 `1024 → 1036`（其余 87 行一致），无需追加 replacement。旧表归档：`docs/patch-contracts-0.3.0-rc.3.json` / `docs/patch-gates-0.3.0-rc.3.json`。
+- **dshTarget**：`0.3.0-rc.3 → 0.3.0-rc.4`（`dshTargets` 首位插入 `0.3.0-rc.4`，`rc.3/rc.2/rc.1/...` 全部保留）；版本 `1.1.124 → 1.1.125`。
+- **验证**：
+  - `e2e-apply`（rc.4 树副本）：PASS —— apply#1 applied 66 / already 4 / missing_file 10 / skipped 1，apply#2 幂等（already 70 零写入），revertAll 全部目标逐字节还原，status applied 70 / na 9 / missing_file 1 / skipped 1 无 pending/drifted。
+  - `patch-gates --verify`：PASS（pinned rc.4 / tree rc.4 / present 60 / missing 0 / skipped 28）。
+  - `host-contract`：PASS 25/25（服务 8 / 成员 9 / 事件 7 / 导出 1，扫描 875 文件）。
+  - `host-rehearse --baseline-tree <rc.4> --version rc4 --skip boot`：**PASS 6 步** —— apply ok 81（7 warn 为树中无 hooks/pi-ai/presets 布局）；outcome applied 69 / pending 0 / native 3 / stale 0 / drifted 0 / na 16；behaviour ok 20 / already 1 / broken 0 / unexpected 0；choke gaps 0 / watch 10 / targets 10 / ignored 123；gates present 60；surfaces 42 包 changed 1（known 1 / unexpected 0）。
+- **测试**：`scripts/test-package-integrity.mjs` 目标版本断言更新为 rc.4，历史保留清单补入 rc.3；`docs/install-process.md` 基线表说明补 rc.4 与 rc.3 归档表；README 目标宿主行更新为 rc.4（兼容 rc.3 及更早）。
+- **本机安装状态**：已将本机宿主升级到 0.3.0-rc.4、profile 插件升级到 1.1.125，并通过插件 `/dsh-purge/apply` 完成 82 条策略内补丁的落盘（`patches_applied=64 / pending=0 / skipped=8`，skip 的 6 条为策略默认关闭的 #18/#19/#22/#23/#24/#75，其余为 no-file/soft）。升级路径：`host-watch --download` 官方 rc.4 安装包 → `7z` 两层解包 → `extract-asar`（补 `app.asar.unpacked` overlay）→ `host-rehearse` PASS 6 步 → `host-install --stop --apply`（因 rc.2→rc.4 的 `dsh-cua-animator.exe/.pdb`、`dsh-cua-windows.exe` 三个 unpacked 二进制字节数变化，先在宿主停止后换入 rc.4 的 `app.asar.unpacked`，`host-install` 的 probe 才通过；否则会以「app 缺 3 个 unpacked 文件」自动回滚）→ `profile-install --tgz dsh-purge-1.1.125.tgz --apply --force` → 插件 apply/restart。宿主 `resources/app` 与 `dsh` 均为 0.3.0-rc.4，旧树保留 `app.prev-2026-12-18T03-58-04-648Z`，旧 `app.asar` 保留 `app.asar.install-bak-2026-12-18T03-58-04-648Z`；`host-integrity` 结论 OK。
+
+# 1.1.124
+
+**只负责解限，不再拆官方的效率设计（补丁分层 + 策略对账）**
+
+- **补丁策略层（`lib/patch-policy.js`，纯函数零 I/O）**：88 条注册表不动顺序、不改任何 pattern；新增分层过滤，默认跳过 6 条与解限无关且干扰宿主官方设计的补丁：`#18` 禁用重复调用提醒（官方反死循环）、`#19` 禁用工具结果修剪（官方确定性 head/middle/tail 8192/4096/1024 修剪）、`#22` 抬高 read 上限（官方 2000 行/50KB/2000 行）、`#23` 子代理深度 1/3→10、`#24` preset 打开 fetch、`#75` rewind 重置已完成 todo。其余解限、破甲注入、兼容修复补丁全部保持默认应用。
+- **新配置键（`lib/index.js` DEFAULTS + `BOOLEAN_CONFIG_KEYS`）**：`wideRead` / `wideToolOutput` / `deepSubagents` / `disableRepeatReminder` / `presetFetch` / `rewindResetTodos` 默认 `false` 按需单独开；`legacyPerformancePatches: true` 一键恢复 1.1.122 行为。字符串 "false" 按关闭归一。
+- **策略对账（`lib/patch-reconcile.js`）**：旧版打过但新策略跳过的补丁，升级后在 Apply/自愈时先 `revertAll` 回官方原文再按 selected 重打，返回 `reconciledSkipped`；没有旧痕迹零副作用。
+- **状态页装饰（`decorateStateForPolicy` + `readHostState`）**：被跳过的补丁不再被 `core.gatherState()` 按 ALL_PATCHES 误报成 `pending`；`patch_status` 记 `skipped`，`policy_skipped` 列出 id，不会触发反复重打/重启。
+- **热路径减负**：
+  - `lib/fetch-guard.js` 不再每个 LLM 请求同步 `appendFileSync` 写 `seen` 日志（仅 `verbose` 时写；真正 scrub/promote 才记）；并加快速预筛——body 不含 `assistant/model/ai` 历史角色且不含策略标记时直接透传，不 JSON.parse、不遍历（首轮纯 user 请求零额外解析）。
+  - `lib/prompt-source.js` / `lib/inject-write.js` 的 `assemble.rewrite` / `assemble.entry` / `assemble.<where>` / `inject.read` 等每步热日志改走 `hotLog`：`index.apply` 按 `cfg.verbose` 设置 `globalThis.__dshPurgeHotLog`，runtime 默认静默不写盘；直接单测模块时全局未定义仍维持原同步落盘口径（全部现有断言口径不变）。
+  - `lib/inject-write.js` 的 400ms 常驻轮询：runtime 由 `index.apply` 置 `globalThis.__dshPurgeNoPulse = true`，创建后立即 `clearInterval`（事件驱动 + 每步 `prepareAssemble` 已覆盖换代理重挂）；单测源码仍保留同一行锚点。
+  - `lib/refusal-retry.js`：`planRefusalFollowup()` 先做空/纯空白 assistant 文本快速预筛（`empty-assistant`），避免每个 idle 都跑完整 `classifyAnswer` 正则集。
+  - `lib/nv-runtime.js`：idle 判分前对空/纯空白 assistant 文本短路，跳过 `judge()` 与 `planReanchor()`。
+- **测试**：新增 `scripts/test-patch-policy.mjs`（6 条：默认 6 条关闭/解限补丁全保留、细粒度与 legacy 开关、字符串归一与未知 id 放行、policySummary、状态装饰、readHostState）与 `scripts/test-patch-reconcile.mjs`（6 条：只挑 applied/already、无旧痕迹不 revert、旧痕迹 revert+selected 重打、legacy 全放行零 reconcile、revert 失败不阻断、只读预览）；`test-reapply-flows.mjs` 隔离沙箱同步复制 `patch-policy.js`；`README.md` 配置表补齐 7 个新键。
+
+# 1.1.123
+
+**适配 DSH 0.3.0-rc.3（官方 win-x64 安装包 → 7z → `extract-asar.mjs` 解出的 app 树）**
+
+- **宿主变更面**：rc.2 → rc.3 全部 391 个 `@deepseek-ai/*` 包只有版本号变化（统一 0.3.0-rc.3）；`lib/` 实现层真正改动的只有 8 个包（dsh-api-remotes / dsh-app-cast / dsh-client-modules / dsh-cua / dsh-cua-animations / dsh-exec-host / dsh-timeline / dsh-user-questions），均不在补丁目标内（`dsh-exec-host` 仅 daemon 版本注释、`dsh-client-modules` 仅构建 commit 常量、`dsh-cua` 新增 `approvalTimeoutMs` 且 `offerSkill` 默认改 true、`dsh-user-questions` 增加审批相关字段）。`dsh-sandbox` / `dsh-repeat-tool-reminder` 与 rc.2 逐字节相同。
+- **88 条补丁无需新增 replacement**：`verify-target --pad` 对 rc.3 树 0 drifted / 69 would-apply；`e2e-apply` PASS（apply#1 无漂移、apply#2 幂等、revert 逐字节还原）；`patch:contracts --check` 0 missing / 0 ambiguous；`patch-gates --verify` 60/60 present；`host-contract` 25/25 命中；`host-adopt probe` 原生绑定可加载。
+- **dshTarget**：0.3.0-rc.2 → 0.3.0-rc.3（`dshTargets` 首位插入 rc.3，rc.2 与全部历史版本保留）。
+- **基线重钉**：`docs/patch-contracts.json`（reference 0.3.0-rc.3，275 条针 / 99 anchors）、`docs/patch-gates.json`（60 gated / 88 rows，tree 0.3.0-rc.3）重钉到 rc.3；旧基线另存 `docs/patch-contracts-0.3.0-rc.2.json` / `docs/patch-gates-0.3.0-rc.2.json`。rc.2 与 rc.3 两张契约表的 anchors/命中数逐条一致（仅 reference 字段不同）。
+- **host-rehearse 两处工具链修复（rc.3 实测暴露，与宿主版本无关）**：
+  - `--work` 末级目录改为 `node_modules`，并在演练根里为同级运行时依赖建立 junction（Windows）/ symlink；此前副本里裸导入 `zod` / `@deepseek-ai/cordis` 等全部 `Cannot find package`，behaviour 步骤 10 条 broken。
+  - `scripts/patch-behaviors.mjs` 两处用例配方过期：`repeat-tool-reminder-unwired` 补传必填 `restartCountAfter: []`（rc.2/rc.3 直接调 `apply()` 不经过 Config schema 默认值，原先两侧都抛 TypeError 记 unexpected）；`escalation-narrowing-allowed` 标注 0.3.0 起上游已自行放行降级（两侧都返回 `workspace-write` → already，非阻塞）。
+  - 修复后 rc.3 预演：apply ok 81 / outcome applied 69 / behaviour ok 20 + already 1 / gates 60 present / surfaces changed 1（known）unexpected 0。
+- **choke 扫描 1 处人工复核**：`sandbox-policy @ dsh-api-workspace-files ×2`（rc.1/rc.2/rc.3 三版相同）只读 `workspaceRoot` 路径（文件预览/目录浏览），不读 mode、无拒绝分支，不是限制闸门；在 `scripts/chokepoints-lib.mjs` 增加 `REVIEWED_NON_GATES` 站点白名单（shape|pkg|rel:line 精确匹配，行号漂移或新增命中行即恢复为缺口候选），`findGaps` 与 `findSiteGaps` 共用；未改任何补丁、未放宽任何既有过滤规则。
+- **测试**：`scripts/test-package-integrity.mjs` 目标版本断言更新为 rc.3；新增 `test-chokepoints-lib.mjs` 白名单正反例 1 条（整组命中均复核才降级 / 只复核一行仍算缺口 / 行号漂移仍算缺口 / 站点级同规则）。
+- **本机安装状态**：rc.3 安装包已校验 sha512 并解出树用于适配验证；本机当前运行的宿主仍为 0.3.0-rc.2（插件 1.1.122），升级宿主与重装插件留待下一步。
 # 1.1.122
 
 **破甲运行时：冷启动预热 + 立场口径 + 四态判分 + 拒绝重锚（整合自 dsh-infinite-gen-n）**

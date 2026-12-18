@@ -1,6 +1,6 @@
 # dsh-purge · 本机维护副本
 
-**Version 1.1.122** · Node.js >= 24 · 适配 dsh `0.3.0-rc.2`
+**Version 1.1.125** · Node.js >= 24 · 适配 dsh `0.3.0-rc.4`
 
 这是 `dsh-purge` 的**私有维护基线**，不是面向公众分发的仓库。
 
@@ -8,9 +8,9 @@
 
 | 事实 | 值 |
 |---|---|
-| 版本 | 1.1.122 |
+| 版本 | 1.1.125 |
 | 运行时依赖 | 零（只用 Node 内置模块） |
-| 目标宿主 | `@deepseek-ai/dsh` 0.3.0-rc.2（另兼容 0.3.0-rc.1 / 0.2.2-rc.5 / 0.2.2-rc.3 / 0.2.2-rc.2 / 0.2.2-rc.1 / 0.2.1-rc.5 / 0.2.1-rc.2） |
+| 目标宿主 | `@deepseek-ai/dsh` 0.3.0-rc.4（另兼容 0.3.0-rc.3 / 0.3.0-rc.2 / 0.3.0-rc.1 / 0.2.2-rc.5 / 0.2.2-rc.3 / 0.2.2-rc.2 / 0.2.2-rc.1 / 0.2.1-rc.5 / 0.2.1-rc.2） |
 | 补丁条数 | 88 条（`PATCHES` 10 / `CODE_PATCHES` 3 / `ENGINE_PATCHES` 8 / `NEW_TOOL_PATCHES` 67，按数组顺序应用） |
 | 回归测试 | 163 个文件 / 4212 个用例，`npm run check` 一条命令跑完 |
 | 维护仓库 | `xiuchuan666/dsh-purge-maintained`（私有） |
@@ -185,7 +185,7 @@ dsh-purge --help
 
 ## 配置项
 
-`lib/index.js:76` 的 `DEFAULTS`，共 18 键，可在 profile 的 `cordis.patch.yml` 里覆盖：
+`lib/index.js:76` 的 `DEFAULTS`，可在 profile 的 `cordis.patch.yml` 里覆盖：
 
 | 键 | 默认 | 说明 |
 |---|---|---|
@@ -207,6 +207,13 @@ dsh-purge --help
 | `hooksDenyBypass` | `true` | 放行 hooks 拒绝 |
 | `anchorMode` | `"auto"` | `"auto"` \| `"off"` |
 | `subagentControl` | `true` | `false` 立即回滚子代理审批接管 |
+| `wideRead` | `false` | 开启 #22：read 上限 2000 行/50KB/2000 行 → 10000/1MB/20000（非解限，默认还给官方上限） |
+| `wideToolOutput` | `false` | 开启 #19：禁用官方工具结果修剪（会灌爆上下文；非解限） |
+| `deepSubagents` | `false` | 开启 #23：子代理深度默认 1/3 → 10（非解限） |
+| `disableRepeatReminder` | `false` | 开启 #18：禁用官方重复调用提醒（非解限） |
+| `presetFetch` | `false` | 开启 #24：preset 打开 web fetch（非解限） |
+| `rewindResetTodos` | `false` | 开启 #75：rewind 重置已完成 todo（非解限） |
+| `legacyPerformancePatches` | `false` | 一键恢复 1.1.122 行为：上面 6 条全打 |
 
 ---
 

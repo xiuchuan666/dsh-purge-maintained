@@ -236,6 +236,37 @@ test("上游已覆盖时短路理由写明是哪条补丁", () => {
   assert.match(res.ignored[0].reason, /dsh-sandbox-policy 已覆盖/);
 });
 
+test("人工复核非闸门：包内全部命中行都在 REVIEWED_NON_GATES 才降级 ignored", () => {
+  const shape = "sandbox-policy";
+  const pkg = "dsh-api-workspace-files";
+  const rel = pkg + "/lib/index.js";
+  const reviewed = [
+    { rel, line: 572, text: "workspaceRoot: ctx.sandboxPolicy.resolve({ session: live }).workspaceRoot" },
+    { rel, line: 578, text: "workspaceRoot: ... ?? ctx.sandboxPolicy.workspaceRoot" },
+  ];
+  // 两行都已复核 → 整组进 ignored，理由写明复核结论
+  const all = rowsFor({ [shape]: reviewed }, [{ pkg }], new Set());
+  const resAll = findGaps(all);
+  assert.equal(resAll.gaps.length, 0);
+  assert.equal(resAll.ignored.length, 1);
+  assert.match(resAll.ignored[0].reason, /人工复核非闸门/);
+  assert.match(resAll.ignored[0].reason, /workspaceRoot/);
+  // 只复核了一行（另一行是新的）→ 不得整组降级，仍算缺口
+  const partial = rowsFor({ [shape]: [reviewed[0], { rel, line: 999, text: "ctx.sandboxPolicy.resolve({ session }).mode === 'read-only'" }] }, [{ pkg }], new Set());
+  const resPartial = findGaps(partial);
+  assert.equal(resPartial.gaps.length, 1);
+  assert.equal(resPartial.gaps[0].pkg, pkg);
+  // 行号漂移（同包同形状但换了行）→ 也不降级
+  const moved = rowsFor({ [shape]: [{ rel, line: 573, text: reviewed[0].text }] }, [{ pkg }], new Set());
+  assert.equal(findGaps(moved).gaps.length, 1);
+  // 站点级同样生效
+  const sites = coverageOf(sitesOf({ [shape]: reviewed }), []);
+  const siteAll = findSiteGaps(sites);
+  assert.equal(siteAll.gaps.length, 0);
+  assert.equal(siteAll.ignored.length, 2);
+  assert.ok(siteAll.ignored.every((s) => /人工复核非闸门/.test(s.reason)));
+});
+
 test("findShortCircuits 认出两种写法，不误报没守卫的包", () => {
   const root = fakeTree({
     "dsh-a/lib/index.js": "if (mode === " + JSON.stringify("danger-full-access") + ") return ok();\n",
