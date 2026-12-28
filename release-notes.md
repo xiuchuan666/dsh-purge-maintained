@@ -1,3 +1,16 @@
+# 1.1.127
+
+**适配 DSH 0.3.0-rc.5（补丁锚点零漂移，契约/闸门基线重钉）**
+
+- **宿主变更面**：`verify-target --pad` 对 rc.5 树 **88 条补丁 0 drifted**（would-apply 69 / settled 5 / no-file 7 / na 7，与 rc.4 基线一致）；`patch:contracts --check` 重钉后 88 条 **ok 69 / missing 0 / ambiguous 0 / na 19**；`patch-gates --verify` **present 60 / missing 0 / skipped 28**。88 条补丁无需新增 replacement。
+- **基线重钉**：`docs/patch-contracts.json` reference `0.3.0-rc.5` / root `.tmp-rc5/asar`（88 条 / 275 条针 / 99 anchors）；`docs/patch-gates.json` 钉 rc.5（60 gated / 88 rows）。旧基线归档 `docs/patch-contracts-0.3.0-rc.4.json` / `docs/patch-gates-0.3.0-rc.4.json`。
+- **rc.4 → rc.5 差异复核（两处告警都不是上游漂移）**：
+  - `#76 PRESET_UNRESTRICTED_IDENTITY_STRIP` 在带本机 `~/.dsh` 的体检里报 drifted，落点是 `userPresetYml(dshHome,"unrestricted")` 指向**用户自造预设** `~/.dsh/.agent-presets/unrestricted`，不是上游包；`DSH_HOME` 指空目录后 0 drifted。该补丁 `optional: true`，不因用户文件阻塞宿主升级。
+  - `#50 SESSION_REFERENCE_FRAMING_NEUTRAL` 拿 rc.4 旧表校 rc.5 时报 ambiguous：needle 3（跨三行的 `Use it only as background information...`）基线期望 0 次、rc.5 树命中 1 次（`dsh-session-reference/lib/index.js` 的 `REFERENCE_WARNING` 与 `lib/types/spill.js` 各 1 处）。原因是 rc.5 上游恢复了 untrusted 文案，而 #50 的 replacements 里本来就带这条 reversal 路径 —— 重钉基线后 0 ambiguous，不是代码缺陷。
+- **dshTarget**：`0.3.0-rc.4 → 0.3.0-rc.5`（`dshTargets` 首位插入 rc.5，rc.4 与全部历史版本保留）；版本 `1.1.126 → 1.1.127`。
+- **验证**：`e2e-apply`（rc.5 树副本）：PASS —— apply#1 applied 66 / already 4 / missing_file 10 / skipped 1，apply#2 幂等（already 70 零写入），revertAll 全部目标逐字节还原，status applied 70 / na 9 / missing_file 1 / skipped 1 无 pending/drifted；`check-gates` PASS（88 rows / 60 gated）。
+- **测试**：`scripts/test-package-integrity.mjs` 目标版本断言更新为 rc.5，历史保留清单补入 rc.4；`docs/install-process.md` 基线表说明补 rc.4 归档表；README 目标宿主行更新为 rc.5（兼容 rc.4 及更早）。
+
 # 1.1.126
 
 **P2：注入链路回归官方 in-history 增量，减少每步系统提示重建与同步 stat**

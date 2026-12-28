@@ -3,8 +3,8 @@
   "kind": "dsh-patch-contracts",
   "note": "由 node scripts/patch-contracts.mjs --write 从 lib/patches 生成，勿手改；--check 拿它校验任意宿主树",
   "reference": {
-    "host": "0.3.0-rc.4",
-    "root": ".tmp-rc4/asar"
+    "host": "0.3.0-rc.5",
+    "root": ".tmp-rc5/asar"
   },
   "patches": [
     {

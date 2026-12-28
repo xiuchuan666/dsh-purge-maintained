@@ -153,8 +153,8 @@
     {
       "patch": 24,
       "name": "PRESET_FETCH_ENABLED",
-      "rel": "dsh-web-app/presets/standard.patch.yml",
-      "line": 120,
+      "rel": "../../../../../../../../Users/Administrator/.dsh/.agent-presets/unrestricted/agent.cordis.yml",
+      "line": 289,
       "needle": "- id: tool-web"
     },
     {
@@ -276,7 +276,7 @@
       "patch": 47,
       "name": "ANTHROPIC_OAUTH_NO_CLAUDE_IDENTITY",
       "rel": "../@earendil-works/pi-ai/dist/api/anthropic-messages.js",
-      "line": 1036,
+      "line": 1024,
       "needle": "// For OAuth tokens, we MUST include Claude Code identity"
     },
     {
@@ -464,7 +464,7 @@
     {
       "patch": 76,
       "name": "PRESET_UNRESTRICTED_IDENTITY_STRIP",
-      "reason": "no-target"
+      "reason": "not-found"
     },
     {
       "patch": 77,
@@ -563,9 +563,9 @@
       "needle": "if (!allowedRoutes.some((route) => route.model === request.model)) throw new SubagentError(`child LLM route \"${provider.id}/${request.model}\" is not allowed by the current subagent model selection setting`, \"MODEL_ROUTE_NOT_ALLOWED\");"
     }
   ],
-  "capturedAt": "2026-12-18T02:01:16.310Z",
+  "capturedAt": "2026-12-28T11:02:07.335Z",
   "tree": {
-    "dir": "D:\\dsh工作区\\开发工作区\\dsh-purge-maintained\\.tmp-rc4\\asar\\dsh\\node_modules\\@deepseek-ai",
-    "version": "0.3.0-rc.4"
+    "dir": "C:\\Projects\\active\\dsh-purge-maintained\\.tmp-rc5\\asar\\dsh\\node_modules\\@deepseek-ai",
+    "version": "0.3.0-rc.5"
   }
 }
