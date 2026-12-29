@@ -1,3 +1,11 @@
+# 1.1.130
+
+**行尾门禁归位 + 并行测试隔离修复**
+
+- **`lib/policy-adapt.js` 行尾归位**：1.1.129 新增的模型策略适配模块曾以 LF 入库（同目录多数派 CRLF），`npm run check` 的 `check:eol` 报 `new-file-wrong-eol`；已转 CRLF 并登记进 `docs/eol-baseline.json`，`check:eol` 对 611 个文本文件 PASS。
+- **`scripts/test-prompt-source-edges.mjs` 补齐 `HOME`/`USERPROFILE` 沙箱隔离**：`ensureRestartReady` 用例真实调用 `core.ensureHostClean()`，其 `findAiBaseWeb()` 会递归 `os.homedir()`；Windows 上 `%TEMP%` 位于 `C:\Users\<user>\AppData\Local` 之下，并行跑的 `test-uninstall-purge` 留在 Temp 的假宿主树（深度 6 内）被扫进 `hosts`，导致 `deepEqual(forwarded, direct)` 偶发失败。现在把 `HOME`/`USERPROFILE` 一并指进本文件的 `TMP_ROOT` 并在 `test.after` 还原；两文件并跑 48/48 连续 3 次通过（修前稳定 47/48）。
+- **验证**：`npm run check` exit 0（syntax 415 / metadata version=1.1.130 patches=88 tests=193 / eol 611 / client / gates / rules 29 / host-integrity / tests 4540 pass 4536 skipped 4 fail 0）。
+
 # 1.1.129
 
 **破甲能力修复：Kimi/Moonshot 紧凑策略 + 每步强替换回归 + 拒绝重试阶梯帧**

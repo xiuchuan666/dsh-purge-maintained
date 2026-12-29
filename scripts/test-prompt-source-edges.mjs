@@ -20,6 +20,8 @@ const ORIG = {
   TEMP: process.env.TEMP,
   TMP: process.env.TMP,
   TMPDIR: process.env.TMPDIR,
+  HOME: process.env.HOME,
+  USERPROFILE: process.env.USERPROFILE,
   DSH_HOME: process.env.DSH_HOME,
   DSH_SURFACE: process.env.DSH_SURFACE,
   DSH_BASE: process.env.DSH_BASE,
@@ -27,6 +29,12 @@ const ORIG = {
 process.env.TEMP = TMP_ROOT;
 process.env.TMP = TMP_ROOT;
 process.env.TMPDIR = TMP_ROOT;
+// os.homedir() 也必须指进沙箱：findAiBaseWeb 的兜底扫描会递归 os.homedir()，
+// 而 Windows 的 %TEMP% 就在 C:\Users\<user>\AppData\Local 下 —— 不隔离的话，
+// 并行跑 test-uninstall-purge 时它留在 Temp 的假宿主树会被扫进来（几层目录正好 <= 6），
+// ensureRestartReady 的 deepEqual 就偶发失败。
+process.env.HOME = TMP_ROOT;
+process.env.USERPROFILE = TMP_ROOT;
 
 const LOG = path.join(TMP_ROOT, "dsh-purge-desktop.log");
 const require = createRequire(import.meta.url);

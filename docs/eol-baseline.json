@@ -226,6 +226,7 @@
     "lib/patches/patch-registry.mjs": "lf",
     "lib/patches/templates.mjs": "lf",
     "lib/phase1-keep.js": "crlf",
+    "lib/policy-adapt.js": "crlf",
     "lib/preset-default.js": "crlf",
     "lib/profile-insert.js": "crlf",
     "lib/profile-install.js": "crlf",
