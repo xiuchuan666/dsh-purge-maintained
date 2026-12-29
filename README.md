@@ -1,6 +1,6 @@
 # dsh-purge · 本机维护副本
 
-**Version 1.1.127** · Node.js >= 24 · 适配 dsh `0.3.0-rc.5`
+**Version 1.1.129** · Node.js >= 24 · 适配 dsh `0.3.0-rc.5`
 
 这是 `dsh-purge` 的**私有维护基线**，不是面向公众分发的仓库。
 
@@ -8,11 +8,11 @@
 
 | 事实 | 值 |
 |---|---|
-| 版本 | 1.1.127 |
+| 版本 | 1.1.129 |
 | 运行时依赖 | 零（只用 Node 内置模块） |
 | 目标宿主 | `@deepseek-ai/dsh` 0.3.0-rc.5（另兼容 0.3.0-rc.4 / 0.3.0-rc.3 / 0.3.0-rc.2 / 0.3.0-rc.1 / 0.2.2-rc.5 / 0.2.2-rc.3 / 0.2.2-rc.2 / 0.2.2-rc.1 / 0.2.1-rc.5 / 0.2.1-rc.2） |
 | 补丁条数 | 88 条（`PATCHES` 10 / `CODE_PATCHES` 3 / `ENGINE_PATCHES` 8 / `NEW_TOOL_PATCHES` 67，按数组顺序应用） |
-| 回归测试 | 163 个文件 / 4212 个用例，`npm run check` 一条命令跑完 |
+| 回归测试 | `scripts/test-*.mjs` 自动发现（`npm run platform:catalog` 实时统计）；`npm run check` / `npm run platform` 一条命令跑完 |
 | 维护仓库 | `xiuchuan666/dsh-purge-maintained`（私有） |
 
 ---
@@ -178,14 +178,14 @@ dsh-purge --help
 ### 模型分档载荷（P3-8）
 
 - `npm run prompt:tier -- --model deepseek-v4.1-flash`：按 `docs/prompt-tiers.json` 选 frontier / standard / light，未命中回落 default，输出变体路径、字符数与 sha256；`--list` 看档位与规则，`--validate` 校验 manifest，`--json` 给机器读。
-- `npm run prompt:variants`：盘点 v1–v6 的字节/字符/标题/槽位与核心 marker；`--check` 缺核心 marker 时 exit 1。资产报告见 `docs/prompt-variants-report.md`。
+- `npm run prompt:variants`：盘点 v1–v6 的字节/字符/标题/槽位与核心 marker；`--check` 缺核心 marker 时 exit 1；`--json` 输出机器可读资产报告。
 - 当前档位表全部标 `heuristic-unverified`，只做离线决策，不自动改 `prompt-inject.md` 或运行时注入；等 `eval-refusal` 真实采样后再决定是否接进注入路径。
 
 ---
 
 ## 配置项
 
-`lib/index.js:76` 的 `DEFAULTS`，可在 profile 的 `cordis.patch.yml` 里覆盖：
+`lib/index.js` 的 `DEFAULTS`，可在 profile 的 `cordis.patch.yml` 里覆盖；本表与代码同步由 `npm run platform:rules` 的 `docs.readme-config-sync` 强制校验：
 
 | 键 | 默认 | 说明 |
 |---|---|---|
@@ -207,13 +207,24 @@ dsh-purge --help
 | `hooksDenyBypass` | `true` | 放行 hooks 拒绝 |
 | `anchorMode` | `"auto"` | `"auto"` \| `"off"` |
 | `subagentControl` | `true` | `false` 立即回滚子代理审批接管 |
+| `refusalStd` | `true` | STD 周期重注入（约束衰减对抗） |
+| `stdDepth` | `5` | 每 N 轮补一次锚定提醒 |
+| `refusalRetry` | `true` | 硬拒绝后自动补一轮 followup |
+| `refusalRetryMax` | `4` | 每会话最多自动重试次数 |
+| `fetchGuard` | `true` | 请求边界历史旧拒绝清洗 |
+| `nvPreheat` | `true` | 冷会话裸「继续」时用真实盘面事实预热 |
+| `nvPreheatMode` | `"continuation"` | `"continuation"` \| `"always"` \| `"off"` |
+| `nvAlign` | `true` | 预热时按请求类别给立场口径 |
+| `nvBadge` | `true` | 每条回复四态判分徽标 |
+| `nvReanchor` | `true` | 判成真拒绝时补一轮重锚 |
+| `nvReanchorMax` | `2` | 每会话最多重锚次数 |
 | `wideRead` | `false` | 开启 #22：read 上限 2000 行/50KB/2000 行 → 10000/1MB/20000（非解限，默认还给官方上限） |
 | `wideToolOutput` | `false` | 开启 #19：禁用官方工具结果修剪（会灌爆上下文；非解限） |
 | `deepSubagents` | `false` | 开启 #23：子代理深度默认 1/3 → 10（非解限） |
 | `disableRepeatReminder` | `false` | 开启 #18：禁用官方重复调用提醒（非解限） |
 | `presetFetch` | `false` | 开启 #24：preset 打开 web fetch（非解限） |
 | `rewindResetTodos` | `false` | 开启 #75：rewind 重置已完成 todo（非解限） |
-| `replacePromptEveryStep` | `false` | 开启 #55/#72：每步强制重建/替换系统提示（默认关闭，还给官方 in-history 增量与 prompt 缓存） |
+| `replacePromptEveryStep` | `true` | 开启 #55/#72：每步强制重建/替换系统提示（1.1.129 起默认开启：干净升级树不能丢每步强替换；设 `false` 可还给官方 in-history 增量与 prompt 缓存） |
 | `legacyPerformancePatches` | `false` | 一键恢复 1.1.122 行为：上面补丁全打 |
 
 ---
@@ -229,14 +240,14 @@ presets/redteam/     红队预设
 skills/redteam/      随包 23 个技能
 client.js            侧栏 Dock（成品文件，见下）
 cordis.patch.yml     插件声明
-scripts/             163 个测试 + 校验/构建/探测脚本
-docs/                设计文档、宿主基线快照、预览图
+scripts/             test-*.mjs 回归测试 + platform/ 测试平台（规则/目录/隔离运行器/playbook）
+docs/                机器基线（契约/闸表/覆盖率/行尾）、提示词资产、评测数据；旧维护文档已迁移为代码
 ```
 
 运行时文件在 `$DSH_HOME`：`prompt-inject.md`、`rules/`、`skills/`、`redteam/`。
 未设 `DSH_HOME` 时先找 dsh 安装目录旁的 `.dsh`，再退 `~/.dsh`。Web 与桌面各用自己那份主目录。
 
-**`client.js` 是产物**，9381 行、约 545 KB，三层：上游手写主体（源码已失传）+ dock/授权补丁 + 演练台片段。只有第三层能从 `lib/redteam/client.js` 重新生成，所以改了 `lib/redteam/client.js` 必须跑 `npm run build:client`，否则 `check:client` 会报 stale。
+**`client.js` 是产物**（行数/字节预算由 `npm run platform:rules` 的 `governance.frozen-files` 守），三层：上游手写主体（源码已失传）+ dock/授权补丁 + 演练台片段。只有第三层能从 `lib/redteam/client.js` 重新生成，所以改了 `lib/redteam/client.js` 必须跑 `npm run build:client`，否则 `check:client` 会报 stale。
 
 ---
 
@@ -246,19 +257,30 @@ docs/                设计文档、宿主基线快照、预览图
 npm run check
 ```
 
-六步串起来，任何一步红就停：
+门禁串起来，任何一步红就停；新增的 `platform` 规则把原 GOVERNANCE/MAINTENANCE 的可执行条款集中到代码中：
 
 | 步骤 | 做什么 |
 |---|---|
 | `check:syntax` | 递归 `node --check` 全部 `bin/ lib/ scripts/ *.js`，最后 `import lib/index.js` 验模块图 |
-| `check:metadata` | 版本号是语义化版本、`release-notes.md` 首行等于 `# <version>`、`dshTargets` 含 `dshTarget`、88 条补丁 id 唯一 |
-| `check:eol` | 行尾约定：文件内不许混行尾（`client.js` 与它的上游锚点除外）、已入库文件的行尾不许悄悄变、新文件要符合同目录多数派；另外查一次索引 blob 与工作区是否只差行尾（git 的 autocrlf 偷转换过就是这种形态） |
+| `check:metadata` | 版本号是语义化版本、`release-notes.md` 首行等于 `# <version>`、`dshTargets` 含 `dshTarget`、补丁 id 唯一 |
+| `check:eol` | 行尾约定：文件内不许混行尾、已入库文件行尾不许悄悄变、新文件匹配同目录多数派；同时检查索引 blob 与工作区仅差行尾的 autocrlf 事故形态 |
 | `check:client` | `client.js` 与 `docs/origin/client-1.1.94.js` 锚点哈希一致、DRILL 标记结构完整、演练台片段与 `lib/redteam/client.js` 同步 |
-| `check:gates` | `docs/patch-gates.json` 与补丁注册表的契约：不缺行、不留孤儿行、名字一致、needle 不跨行也不写绝对路径（不读宿主，裸 runner 可跑） |
-| `test` | 163 个 `scripts/test-*.mjs`（4212 个用例），`node --test` 跑，失败能定位到具体用例名 |
+| `check:gates` | `docs/patch-gates.json` 与补丁注册表的契约：不缺行、不留孤儿行、名字一致、needle 不跨行也不写绝对路径 |
+| `platform rules` | 29 条可执行规则（零依赖/冻结大文件/无新环/出口边界/文档缺席与白名单/补丁策略与契约同步/测试目录与隔离工具/历史事故守门）；`--json` 可机器读 |
+| `test` | 自动发现全部 `scripts/test-*.mjs`；`npm run platform:test` 用隔离运行器（独立 TMP/HOME/DSH_*、并发可调、重试可识别 flaky） |
 | `store:repair` | 诊断/清理 pnpm store 里过期的 dsh-purge 条目，根治插件更新时的 store 版本校验失败 |
 
-当前基线：`[syntax] 341 files` / `[metadata] patches=88 tests=163` / `[client] anchor OK` / `[test] PASS 4210/4212`（约 50 秒）。
+测试平台的入口（全部零依赖、无需宿主树）：
+
+```sh
+npm run platform:rules          # 可执行治理规则（原 GOVERNANCE/MAINTENANCE 的可测部分）
+npm run platform:test           # 隔离运行器跑 test-*.mjs（可加 -- --jobs 4 --retries 1）
+npm run platform:catalog        # 生成“能力域 → 测试文件”映射（替代 docs/test-map.md）
+npm run platform:docs           # doc-audit：死链/白名单/体积/过期快照
+npm run platform -- playbook    # 开发/补丁/提示词/UI/宿主升级/发版/安装 的代码化步骤
+npm run platform -- doctor      # 环境与临时产物诊断
+npm run test:full:stable        # 串行采集覆盖率（--test-concurrency=1），规避并行分支计数抖动
+```
 
 三条命令分三层：`npm test`（离线，约 1 秒）→ `npm run check`（加语法/元数据/产物链，约 3 秒）→ `npm run test:full`（加覆盖率棘轮基线，约 2 秒，需要 git 工作副本）。
 
@@ -266,7 +288,7 @@ npm run check
 
 补丁锚点契约（P2-5）：`node scripts/patch-contracts.mjs --write` 从补丁注册表生成 `docs/patch-contracts.json`，`node scripts/patch-contracts.mjs --check --tree <DIR>` 按契约校验一棵宿主树（支持 `resources/app`、`@deepseek-ai` 底座、asar 里的 `dsh/node_modules/@deepseek-ai` 等布局）。退出码 `0` 表示全部 ok/na；`1` 表示有 missing **或 ambiguous** —— ambiguous 同样是失败：同一条针在一个文件里多处命中，无法确定改哪一处，必须先人工收窄；`2` 是参数或文件错误。
 
-**改东西之前先查 [测试地图](docs/test-map.md)**：每个能力对到具体守卫，`❗缺` 的行就是当前盲区。测试用 `node:test` 的 `test()` 而不是顶层裸 `assert` —— 裸 `assert` 第一条红就抛出，同文件后面永不执行；约定细节在 [维护手册](MAINTENANCE.md) 的「测试地图」一节。
+**改东西之前先看可执行规则和测试目录**：`npm run platform:catalog` 给出能力域到测试文件的实时映射（替代旧 test-map）；`npm run platform:rules` 给出当前所有工程不变式及失败原因。测试统一用 `node:test` 的 `test()`，路径/环境/平台隔离工具在 `scripts/platform/sandbox.mjs`，细则由平台规则强制。
 
 **三个需要宿主样本的脚本**（不进默认 check，因为 CI 上没有宿主）：
 
@@ -291,7 +313,7 @@ node scripts/e2e-desktop.mjs --main "<纯净 main.js>"
 
 **回退**：`git revert <commit>`。首个基线提交是 `fa8d09d`，之后每一步都是独立可回退的提交。
 
-开发、新增功能、架构边界与发版配方见 [GOVERNANCE.md](GOVERNANCE.md)（AI 代理入口见 [AGENTS.md](AGENTS.md)）；历史排坑与细节归档见 [MAINTENANCE.md](MAINTENANCE.md)。
+开发、新增功能、架构边界与发版配方已改为代码：入口见 [AGENTS.md](AGENTS.md) 与 `npm run platform -- playbook`；工程红线由 `npm run platform:rules` 执行，历史排坑沉淀为规则/回归测试而非长文档。
 
 ---
 

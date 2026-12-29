@@ -3,15 +3,15 @@
  * npm run impact -- <lib/file.js> ...  |  npm run impact -- --all
  *
  * 改这个文件，谁会响：① 直接 import 的测试 ② 经共享 lib 间接覆盖的测试
- * ③ docs/test-map.md 里相关的记账行 ④ lcov 里当前未覆盖的行。
+ * ③ platform catalog 里相关的测试域 ④ lcov 里当前未覆盖的行。
  * 全只读；宿主升级后先跑它，就知道该盯哪几个测试。
  */
 import fs from "node:fs";
 import path from "node:path";
+import { buildCatalog } from "./platform/catalog.mjs";
 
 const REPO = path.resolve(import.meta.dirname, "..");
 const SCRIPTS = path.join(REPO, "scripts");
-const MAP = path.join(REPO, "docs", "test-map.md");
 const LCOV = path.join(REPO, ".tmp-coverage", "lcov.info");
 
 const read = (p) => { try { return fs.readFileSync(p, "utf8"); } catch { return ""; } };
@@ -55,7 +55,8 @@ const coverage = new Map();
   }
 }
 
-const mapLines = read(MAP).split("\n").filter((l) => l.startsWith("|"));
+let catalog = null;
+try { catalog = buildCatalog(REPO); } catch { /* catalog is advisory for impact */ }
 
 let targets = process.argv.slice(2);
 if (targets.includes("--all")) {
@@ -88,12 +89,13 @@ for (const raw of targets) {
       if (sub && sub.has(target)) indirect.push(`${t} 经 ${key}`);
     }
   }
-  const rows = mapLines.filter((l) => l.includes(target));
+  const affected = new Set(direct.map((f) => path.basename(f)));
+  for (const item of indirect) affected.add(path.basename(item.split(" ")[0]));
+  const areas = catalog ? catalog.areas.filter((a) => a.testFiles.some((f) => affected.has(path.basename(f)))) : [];
   const miss = coverage.get(target);
   console.log(`\n=== ${target} ===`);
   console.log(`直接 import（${direct.length}）: ${direct.join(", ") || "（无）"}`);
   if (indirect.length) console.log(`经共享 lib（${indirect.length}）: ${indirect.join(", ")}`);
-  console.log(`能力地图记账（${rows.length} 行）:`);
-  for (const r of rows) console.log("  " + r.trim().slice(0, 190));
+  console.log(`测试域（platform catalog，${areas.length}）: ${areas.map((a) => `${a.id}(${a.title})`).join("、") || "（无；运行 npm run platform:catalog 看当前映射）"}`);
   console.log(`未覆盖行: ${miss === undefined ? "（lcov 缺此文件，先跑 npm run test:full）" : miss.length ? miss.join(", ") : "无"}`);
 }

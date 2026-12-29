@@ -111,7 +111,7 @@ test('37 个默认值逐个锁定（改任何一个都必须显式改这份清�
     disableRepeatReminder: false,
     presetFetch: false,
     rewindResetTodos: false,
-    replacePromptEveryStep: false,
+    replacePromptEveryStep: true,
     legacyPerformancePatches: false,
   })
 })

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * npm run impact:patches                    # 生成 docs/patch-impact.md
+ * npm run impact:patches                    # 输出 Markdown 表格到 stdout
+ * npm run impact:patches -- --out <file.md> # 需要留档时写出到文件
  * npm run impact:patches -- --rehearsal .tmp-rehearse/rc3.json
  *
  * 一张表回答「升级后哪条补丁可能失效、谁替它作证」：每条补丁的宿主文件、基线状态、
@@ -15,10 +16,9 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, "..");
 const BASELINE = path.join(REPO, "docs", "host-baseline.json");
 const GATES = path.join(REPO, "docs", "patch-gates.json");
-const OUT = path.join(REPO, "docs", "patch-impact.md");
-
 const args = process.argv.slice(2);
 const opt = (n, d = "") => { const i = args.indexOf(n); return i >= 0 && args[i + 1] ? args[i + 1] : d; };
+const OUT = opt("--out", "");
 
 const baseline = JSON.parse(fs.readFileSync(BASELINE, "utf8"));
 const gates = JSON.parse(fs.readFileSync(GATES, "utf8"));
@@ -109,8 +109,12 @@ const md = [
   "- 改动任何补丁前，先 `npm run impact -- lib/patches/index.mjs` 看哪些测试会跟着响。",
   "",
 ].join("\n");
-fs.writeFileSync(OUT, md);
-console.log(`[patch-impact] ${rows.length} 条 → ${path.relative(REPO, OUT)}`);
+if (OUT) {
+  fs.writeFileSync(OUT, md);
+  console.log(`[patch-impact] ${rows.length} 条 → ${path.relative(REPO, path.resolve(OUT))}`);
+} else {
+  process.stdout.write(md + "\n");
+}
 console.log(`[patch-impact] 行为 ${count((r) => r.behaviour)} / 闸表 ${count((r) => r.gate)} / 双证 ${count((r) => r.behaviour && r.gate)} / 仅标记 ${count((r) => !r.behaviour && !r.gate)}`);
 if (verdict.size) {
   const tally = {};

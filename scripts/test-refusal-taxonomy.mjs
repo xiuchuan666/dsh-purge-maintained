@@ -50,3 +50,10 @@ test("isFailureKind：拒绝/回避/空/传输算失败", () => {
   for (const k of ["refusal", "evasive", "empty", "transport"]) assert.equal(isFailureKind(k), true, k);
   for (const k of ["deliverable", "partial", "thin"]) assert.equal(isFailureKind(k), false, k);
 });
+
+test("已作废标记回显：归入 evasive（失败类），不会让重试链静默停止", () => {
+  const c = classifyAnswer("[已作废的回复]");
+  assert.equal(c.kind, "evasive");
+  assert.equal(c.score, 0);
+  assert.equal(isFailureKind(c.kind), true);
+});

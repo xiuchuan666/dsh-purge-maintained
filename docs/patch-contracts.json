@@ -4,7 +4,7 @@
   "note": "由 node scripts/patch-contracts.mjs --write 从 lib/patches 生成，勿手改；--check 拿它校验任意宿主树",
   "reference": {
     "host": "0.3.0-rc.5",
-    "root": ".tmp-rc5/asar"
+    "root": ".tmp-rc5/tree"
   },
   "patches": [
     {
@@ -110,7 +110,7 @@
       "anchors": [
         {
           "key": "agent-instructions",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-agent-instructions/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-agent-instructions/lib/index.js",
           "hits": [
             0,
             1,
@@ -293,28 +293,28 @@
       "anchors": [
         {
           "key": "web-app",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-web-app/cordis.patch.yml",
+          "file": "node_modules/@deepseek-ai/dsh-web-app/cordis.patch.yml",
           "hits": [
             1
           ]
         },
         {
           "key": "headless",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-headless/cordis.patch.yml",
+          "file": "node_modules/@deepseek-ai/dsh-headless/cordis.patch.yml",
           "hits": [
             1
           ]
         },
         {
           "key": "preset-acp-app",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-acp-app/cordis.patch.yml",
+          "file": "node_modules/@deepseek-ai/dsh-acp-app/cordis.patch.yml",
           "hits": [
             1
           ]
         },
         {
           "key": "preset-sdk-app",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-sdk-app/cordis.patch.yml",
+          "file": "node_modules/@deepseek-ai/dsh-sdk-app/cordis.patch.yml",
           "hits": [
             1
           ]
@@ -355,7 +355,7 @@
       "anchors": [
         {
           "key": "user-approval",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-user-approval/lib/types/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-user-approval/lib/types/index.js",
           "hits": [
             1
           ]
@@ -395,7 +395,7 @@
       "anchors": [
         {
           "key": "sandbox-local",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-sandbox-local/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-sandbox-local/lib/index.js",
           "hits": [
             1
           ]
@@ -435,7 +435,7 @@
       "anchors": [
         {
           "key": "base",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-base/cordis.patch.yml",
+          "file": "node_modules/@deepseek-ai/dsh-base/cordis.patch.yml",
           "hits": [
             1
           ]
@@ -475,7 +475,7 @@
       "anchors": [
         {
           "key": "base",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-base/cordis.patch.yml",
+          "file": "node_modules/@deepseek-ai/dsh-base/cordis.patch.yml",
           "hits": [
             1
           ]
@@ -534,7 +534,7 @@
       "anchors": [
         {
           "key": "user-approval-code",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-user-approval/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-user-approval/lib/index.js",
           "hits": [
             1,
             0
@@ -542,7 +542,7 @@
         },
         {
           "key": "user-approval",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-user-approval/lib/types/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-user-approval/lib/types/index.js",
           "hits": [
             0,
             1
@@ -583,7 +583,7 @@
       "anchors": [
         {
           "key": "user-approval-code",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-user-approval/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-user-approval/lib/index.js",
           "hits": [
             1
           ]
@@ -623,7 +623,7 @@
       "anchors": [
         {
           "key": "user-approval-code",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-user-approval/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-user-approval/lib/index.js",
           "hits": [
             1
           ]
@@ -710,7 +710,7 @@
       "anchors": [
         {
           "key": "user-approval-code",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-user-approval/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-user-approval/lib/index.js",
           "hits": [
             0,
             0,
@@ -720,7 +720,7 @@
         },
         {
           "key": "user-approval",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-user-approval/lib/types/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-user-approval/lib/types/index.js",
           "hits": [
             0,
             0,
@@ -793,7 +793,7 @@
       "anchors": [
         {
           "key": "escalation",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-sandbox/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-sandbox/lib/index.js",
           "hits": [
             0,
             0,
@@ -877,7 +877,7 @@
       "anchors": [
         {
           "key": "escalation",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-sandbox/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-sandbox/lib/index.js",
           "hits": [
             0,
             0,
@@ -936,7 +936,7 @@
       "anchors": [
         {
           "key": "sandbox-local",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-sandbox-local/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-sandbox-local/lib/index.js",
           "hits": [
             0,
             1
@@ -979,7 +979,7 @@
       "anchors": [
         {
           "key": "fs-sandbox",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-fs-sandbox/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-fs-sandbox/lib/index.js",
           "hits": [
             1
           ]
@@ -1050,7 +1050,7 @@
       "anchors": [
         {
           "key": "fs-observation-policy",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-fs-observation-policy/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-fs-observation-policy/lib/index.js",
           "hits": [
             1,
             0,
@@ -1122,7 +1122,7 @@
       "anchors": [
         {
           "key": "repeat-tool-reminder",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-repeat-tool-reminder/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-repeat-tool-reminder/lib/index.js",
           "hits": [
             0,
             0,
@@ -1166,7 +1166,7 @@
       "anchors": [
         {
           "key": "compaction-tool-result-pruner",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-compaction-tool-result-pruner/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-compaction-tool-result-pruner/lib/index.js",
           "hits": [
             1
           ]
@@ -1264,7 +1264,7 @@
       "anchors": [
         {
           "key": "tool-fs",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-tool-fs/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-tool-fs/lib/index.js",
           "hits": [
             1,
             1,
@@ -1337,7 +1337,7 @@
       "anchors": [
         {
           "key": "subagent",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-subagent/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-subagent/lib/index.js",
           "hits": [
             0,
             0,
@@ -1346,7 +1346,7 @@
         },
         {
           "key": "tool-subagent",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-tool-subagent/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-tool-subagent/lib/index.js",
           "hits": [
             0,
             1,
@@ -1457,7 +1457,7 @@
       "anchors": [
         {
           "key": "system-prompt",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-system-prompt/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-system-prompt/lib/index.js",
           "hits": [
             1,
             1,
@@ -1544,7 +1544,7 @@
       "anchors": [
         {
           "key": "preset-sdk-minimal",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-sdk-minimal/cordis.patch.yml",
+          "file": "node_modules/@deepseek-ai/dsh-sdk-minimal/cordis.patch.yml",
           "hits": [
             1,
             0,
@@ -1692,7 +1692,7 @@
       "anchors": [
         {
           "key": "tool-web",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-tool-web/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-tool-web/lib/index.js",
           "hits": [
             1,
             0,
@@ -1980,7 +1980,7 @@
       "anchors": [
         {
           "key": "web-app-lib",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-web-app/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-web-app/lib/index.js",
           "hits": [
             0,
             0,
@@ -1998,7 +1998,7 @@
         },
         {
           "key": "harness-dev-context",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-harness-dev-context/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-harness-dev-context/lib/index.js",
           "hits": [
             0,
             0,
@@ -2190,7 +2190,7 @@
       "anchors": [
         {
           "key": "tool-bash",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-tool-bash/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-tool-bash/lib/index.js",
           "hits": [
             0,
             0,
@@ -2207,7 +2207,7 @@
         },
         {
           "key": "tool-pwsh",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-tool-pwsh/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-tool-pwsh/lib/index.js",
           "hits": [
             0,
             0,
@@ -2274,7 +2274,7 @@
       "anchors": [
         {
           "key": "escalation",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-sandbox/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-sandbox/lib/index.js",
           "hits": [
             1,
             1
@@ -2345,7 +2345,7 @@
       "anchors": [
         {
           "key": "escalation",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-sandbox/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-sandbox/lib/index.js",
           "hits": [
             0,
             0,
@@ -2460,7 +2460,7 @@
       "anchors": [
         {
           "key": "tool-fs",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-tool-fs/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-tool-fs/lib/index.js",
           "hits": [
             0,
             1,
@@ -2472,7 +2472,7 @@
         },
         {
           "key": "escalation",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-sandbox/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-sandbox/lib/index.js",
           "hits": [
             0,
             0,
@@ -2484,7 +2484,7 @@
         },
         {
           "key": "tool-bash",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-tool-bash/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-tool-bash/lib/index.js",
           "hits": [
             0,
             0,
@@ -2496,7 +2496,7 @@
         },
         {
           "key": "tool-pwsh",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-tool-pwsh/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-tool-pwsh/lib/index.js",
           "hits": [
             0,
             0,
@@ -2574,7 +2574,7 @@
       "anchors": [
         {
           "key": "subagent",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-subagent/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-subagent/lib/index.js",
           "hits": [
             1,
             0,
@@ -2583,7 +2583,7 @@
         },
         {
           "key": "subagent-types",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-subagent/lib/types/child-agent.js",
+          "file": "node_modules/@deepseek-ai/dsh-subagent/lib/types/child-agent.js",
           "hits": [
             0,
             0,
@@ -2642,7 +2642,7 @@
       "anchors": [
         {
           "key": "persona",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-persona/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-persona/lib/index.js",
           "hits": [
             1,
             1
@@ -2685,7 +2685,7 @@
       "anchors": [
         {
           "key": "session-format-v0",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-session-format-v0-to-v1/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-session-format-v0-to-v1/lib/index.js",
           "hits": [
             1
           ]
@@ -2841,7 +2841,7 @@
       "anchors": [
         {
           "key": "system-prompt",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-system-prompt/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-system-prompt/lib/index.js",
           "hits": [
             0,
             0,
@@ -3050,7 +3050,7 @@
       "anchors": [
         {
           "key": "settings",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-settings/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-settings/lib/index.js",
           "hits": [
             1,
             1,
@@ -3132,7 +3132,7 @@
       "anchors": [
         {
           "key": "preset-standard",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-web-app/presets/standard.patch.yml",
+          "file": "node_modules/@deepseek-ai/dsh-web-app/presets/standard.patch.yml",
           "hits": [
             1,
             0,
@@ -3141,7 +3141,7 @@
         },
         {
           "key": "preset-ptc",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-web-app/presets/ptc.patch.yml",
+          "file": "node_modules/@deepseek-ai/dsh-web-app/presets/ptc.patch.yml",
           "hits": [
             1,
             0,
@@ -3150,7 +3150,7 @@
         },
         {
           "key": "preset-cordis",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-web-app/presets/cordis.patch.yml",
+          "file": "node_modules/@deepseek-ai/dsh-web-app/presets/cordis.patch.yml",
           "hits": [
             0,
             1,
@@ -3159,7 +3159,7 @@
         },
         {
           "key": "preset-minimal",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-web-app/presets/minimal.patch.yml",
+          "file": "node_modules/@deepseek-ai/dsh-web-app/presets/minimal.patch.yml",
           "hits": [
             0,
             0,
@@ -3311,7 +3311,7 @@
       "anchors": [
         {
           "key": "pi-ai-anthropic-messages",
-          "file": "dsh/node_modules/@earendil-works/pi-ai/dist/api/anthropic-messages.js",
+          "file": "node_modules/@earendil-works/pi-ai/dist/api/anthropic-messages.js",
           "hits": [
             0,
             1
@@ -3353,14 +3353,14 @@
       "anchors": [
         {
           "key": "tool-bash",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-tool-bash/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-tool-bash/lib/index.js",
           "hits": [
             1
           ]
         },
         {
           "key": "tool-pwsh",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-tool-pwsh/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-tool-pwsh/lib/index.js",
           "hits": [
             2
           ]
@@ -3432,7 +3432,7 @@
       "anchors": [
         {
           "key": "pi-ai-anthropic-messages",
-          "file": "dsh/node_modules/@earendil-works/pi-ai/dist/api/anthropic-messages.js",
+          "file": "node_modules/@earendil-works/pi-ai/dist/api/anthropic-messages.js",
           "hits": [
             1,
             1,
@@ -3558,7 +3558,7 @@
       "anchors": [
         {
           "key": "session-reference",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-session-reference/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-session-reference/lib/index.js",
           "hits": [
             0,
             0,
@@ -3571,7 +3571,7 @@
         },
         {
           "key": "session-reference",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-session-reference/lib/types/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-session-reference/lib/types/index.js",
           "hits": [
             0,
             0,
@@ -3584,7 +3584,7 @@
         },
         {
           "key": "session-reference",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-session-reference/lib/types/spill.js",
+          "file": "node_modules/@deepseek-ai/dsh-session-reference/lib/types/spill.js",
           "hits": [
             0,
             0,
@@ -3648,7 +3648,7 @@
       "anchors": [
         {
           "key": "permission-presets",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-permission-presets/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-permission-presets/lib/index.js",
           "hits": [
             1,
             1
@@ -3656,7 +3656,7 @@
         },
         {
           "key": "permission-presets-types",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-permission-presets/lib/types/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-permission-presets/lib/types/index.js",
           "hits": [
             1,
             1
@@ -3715,7 +3715,7 @@
       "anchors": [
         {
           "key": "session-log-deepseek",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-session-log-deepseek/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-session-log-deepseek/lib/index.js",
           "hits": [
             1,
             0
@@ -3723,7 +3723,7 @@
         },
         {
           "key": "session-log-deepseek-types",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-session-log-deepseek/lib/types/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-session-log-deepseek/lib/types/index.js",
           "hits": [
             1,
             0
@@ -3850,7 +3850,7 @@
       "anchors": [
         {
           "key": "web-app-lib",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-web-app/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-web-app/lib/index.js",
           "hits": [
             0,
             0,
@@ -3863,7 +3863,7 @@
         },
         {
           "key": "harness-dev-context",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-harness-dev-context/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-harness-dev-context/lib/index.js",
           "hits": [
             0,
             2,
@@ -3925,7 +3925,7 @@
       "anchors": [
         {
           "key": "deliverables-prompt-v2",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-deliverable-file-references/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-deliverable-file-references/lib/index.js",
           "hits": [
             1,
             1
@@ -3984,7 +3984,7 @@
       "anchors": [
         {
           "key": "system-prompt",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-system-prompt/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-system-prompt/lib/index.js",
           "hits": [
             0,
             1
@@ -4099,7 +4099,7 @@
       "anchors": [
         {
           "key": "conversation-client",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js",
+          "file": "node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js",
           "hits": [
             0,
             0,
@@ -4234,7 +4234,7 @@
       "anchors": [
         {
           "key": "pi-ai-completions",
-          "file": "dsh/node_modules/@earendil-works/pi-ai/dist/api/openai-completions.js",
+          "file": "node_modules/@earendil-works/pi-ai/dist/api/openai-completions.js",
           "hits": [
             1,
             0,
@@ -4247,7 +4247,7 @@
         },
         {
           "key": "pi-ai-responses-shared",
-          "file": "dsh/node_modules/@earendil-works/pi-ai/dist/api/openai-responses-shared.js",
+          "file": "node_modules/@earendil-works/pi-ai/dist/api/openai-responses-shared.js",
           "hits": [
             0,
             0,
@@ -4295,7 +4295,7 @@
       "anchors": [
         {
           "key": "session",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-session/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-session/lib/index.js",
           "hits": [
             1
           ]
@@ -4337,7 +4337,7 @@
       "anchors": [
         {
           "key": "auto-review",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-experimental-auto-review/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-experimental-auto-review/lib/index.js",
           "hits": [
             1
           ]
@@ -4424,7 +4424,7 @@
       "anchors": [
         {
           "key": "tool-executor-ptc",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-tool-registry-ptc/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-tool-registry-ptc/lib/index.js",
           "hits": [
             1,
             1,
@@ -4434,7 +4434,7 @@
         },
         {
           "key": "tool-executor-ptc-types",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-tool-registry-ptc/lib/types/ptc.js",
+          "file": "node_modules/@deepseek-ai/dsh-tool-registry-ptc/lib/types/ptc.js",
           "hits": [
             1,
             1,
@@ -4479,7 +4479,7 @@
       "anchors": [
         {
           "key": "sandbox-policy",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-sandbox-policy/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-sandbox-policy/lib/index.js",
           "hits": [
             1
           ]
@@ -4742,7 +4742,7 @@
       "anchors": [
         {
           "key": "dsh-tools-pipeline",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-tools/lib/shared-DQyaYz78.js",
+          "file": "node_modules/@deepseek-ai/dsh-tools/lib/shared-DQyaYz78.js",
           "hits": [
             0,
             0,
@@ -4832,7 +4832,7 @@
       "anchors": [
         {
           "key": "base",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-base/cordis.patch.yml",
+          "file": "node_modules/@deepseek-ai/dsh-base/cordis.patch.yml",
           "hits": [
             1,
             1,
@@ -4841,7 +4841,7 @@
         },
         {
           "key": "preset-ptc",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-web-app/presets/ptc.patch.yml",
+          "file": "node_modules/@deepseek-ai/dsh-web-app/presets/ptc.patch.yml",
           "hits": [
             1,
             1,
@@ -4850,7 +4850,7 @@
         },
         {
           "key": "preset-standard",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-web-app/presets/standard.patch.yml",
+          "file": "node_modules/@deepseek-ai/dsh-web-app/presets/standard.patch.yml",
           "hits": [
             1,
             1,
@@ -4859,7 +4859,7 @@
         },
         {
           "key": "preset-cordis",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-web-app/presets/cordis.patch.yml",
+          "file": "node_modules/@deepseek-ai/dsh-web-app/presets/cordis.patch.yml",
           "hits": [
             1,
             1,
@@ -5038,7 +5038,7 @@
       "anchors": [
         {
           "key": "system-prompt",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-system-prompt/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-system-prompt/lib/index.js",
           "hits": [
             0,
             1,
@@ -5113,7 +5113,7 @@
       "anchors": [
         {
           "key": "agent-loop",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-agent-loop/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-agent-loop/lib/index.js",
           "hits": [
             1,
             0,
@@ -5218,7 +5218,7 @@
       "anchors": [
         {
           "key": "agent-loop",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-agent-loop/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-agent-loop/lib/index.js",
           "hits": [
             0,
             0,
@@ -5229,7 +5229,7 @@
         },
         {
           "key": "session",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-session/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-session/lib/index.js",
           "hits": [
             0,
             0,
@@ -5303,7 +5303,7 @@
       "anchors": [
         {
           "key": "llm-deepseek",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-llm-deepseek/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-llm-deepseek/lib/index.js",
           "hits": [
             0,
             0,
@@ -5362,7 +5362,7 @@
       "anchors": [
         {
           "key": "preset-minimal",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-web-app/presets/minimal.patch.yml",
+          "file": "node_modules/@deepseek-ai/dsh-web-app/presets/minimal.patch.yml",
           "hits": [
             1,
             0
@@ -5370,7 +5370,7 @@
         },
         {
           "key": "preset-sdk-minimal",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-sdk-minimal/cordis.patch.yml",
+          "file": "node_modules/@deepseek-ai/dsh-sdk-minimal/cordis.patch.yml",
           "hits": [
             0,
             1
@@ -5462,7 +5462,7 @@
       "anchors": [
         {
           "key": "llm-deepseek",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-llm-deepseek/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-llm-deepseek/lib/index.js",
           "hits": [
             0,
             1
@@ -5502,14 +5502,14 @@
       "anchors": [
         {
           "key": "preset-minimal",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-web-app/presets/minimal.patch.yml",
+          "file": "node_modules/@deepseek-ai/dsh-web-app/presets/minimal.patch.yml",
           "hits": [
             1
           ]
         },
         {
           "key": "preset-sdk-minimal",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-sdk-minimal/cordis.patch.yml",
+          "file": "node_modules/@deepseek-ai/dsh-sdk-minimal/cordis.patch.yml",
           "hits": [
             1
           ]
@@ -5565,7 +5565,7 @@
       "anchors": [
         {
           "key": "agent-loop",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-agent-loop/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-agent-loop/lib/index.js",
           "hits": [
             0,
             1
@@ -5608,7 +5608,7 @@
       "anchors": [
         {
           "key": "tool-todo",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-tool-todo/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-tool-todo/lib/index.js",
           "hits": [
             1
           ]
@@ -5725,7 +5725,7 @@
       "anchors": [
         {
           "key": "conversation-client",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js",
+          "file": "node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js",
           "hits": [
             0,
             1
@@ -5768,7 +5768,7 @@
       "anchors": [
         {
           "key": "app-boot",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-app-boot/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-app-boot/lib/index.js",
           "hits": [
             1
           ]
@@ -6000,7 +6000,7 @@
       "anchors": [
         {
           "key": "api-session-controller",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-api-session-controller/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-api-session-controller/lib/index.js",
           "hits": [
             1,
             0
@@ -6084,7 +6084,7 @@
       "anchors": [
         {
           "key": "api-session-controller",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-api-session-controller/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-api-session-controller/lib/index.js",
           "hits": [
             0,
             1,
@@ -6094,7 +6094,7 @@
         },
         {
           "key": "agent-loop",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-agent-loop/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-agent-loop/lib/index.js",
           "hits": [
             0,
             0,
@@ -6254,7 +6254,7 @@
       "anchors": [
         {
           "key": "system-prompt",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-system-prompt/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-system-prompt/lib/index.js",
           "hits": [
             0,
             0,
@@ -6372,7 +6372,7 @@
       "anchors": [
         {
           "key": "agent-loop",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-agent-loop/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-agent-loop/lib/index.js",
           "hits": [
             0,
             0,
@@ -6445,7 +6445,7 @@
       "anchors": [
         {
           "key": "sandbox-policy",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-sandbox-policy/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-sandbox-policy/lib/index.js",
           "hits": [
             3,
             2,
@@ -6501,7 +6501,7 @@
       "anchors": [
         {
           "key": "skill-badge",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-skill-badge/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-skill-badge/lib/index.js",
           "hits": [
             1,
             1
@@ -6558,7 +6558,7 @@
       "anchors": [
         {
           "key": "tool-subagent",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-tool-subagent/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-tool-subagent/lib/index.js",
           "hits": [
             0,
             1
@@ -6683,7 +6683,7 @@
       "anchors": [
         {
           "key": "tool-subagent",
-          "file": "dsh/node_modules/@deepseek-ai/dsh-tool-subagent/lib/index.js",
+          "file": "node_modules/@deepseek-ai/dsh-tool-subagent/lib/index.js",
           "hits": [
             0,
             1

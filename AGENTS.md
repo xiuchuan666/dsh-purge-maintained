@@ -1,46 +1,54 @@
 # AGENTS.md
 
 本仓库是 `dsh-purge` 的私有本机维护副本（Node.js >= 24，零第三方依赖，默认分支 `main`）。
+**工程规范已经代码化**：不再维护旧开发/维护手册与手工测试地图。
+开工先跑 `npm run platform:rules`，流程见 `npm run platform -- playbook`。
 
-**开始修改或新增功能前，先阅读 [GOVERNANCE.md](GOVERNANCE.md)**；涉及宿主换树或 profile 安装时，先阅读 [docs/install-process.md](docs/install-process.md)。
+## 入口命令（测试平台）
 
-## 硬性红线（绝不可违反）
+- `npm run platform:rules` — 可执行工程规则（零依赖、冻结大文件、无新增环、出口边界、文档白名单、补丁策略、契约/闸表同步、事故守门）
+- `npm run platform:test` — 隔离运行器跑全部 `test-*.mjs`（每文件独立 TMP/HOME/DSH_*；支持 `--jobs` `--retries` `--no-isolate`）
+- `npm run platform:catalog` — 能力域 → 测试文件的实时目录（替代旧手工测试地图）
+- `npm run platform:docs` — 文档审计（死链/白名单/体积/过期快照；`scripts/doc-audit.mjs`）
+- `npm run platform -- playbook <feature|patch|prompt|ui|host-upgrade|release|install|docs>` — 开发/发版/安装步骤
+- `npm run platform -- doctor` — 环境与临时产物诊断
+- `npm run check` — 全门禁（syntax/metadata/eol/client/gates/platform rules/test）
+- `npm run test:full` — 覆盖率棘轮全量验证；覆盖率数字抖动时用 `npm run test:full:stable`（串行 `--test-concurrency=1`）
 
-1. **零第三方依赖**：不要运行 `npm install <pkg>` 添加外部运行时或开发依赖。
-2. **冻结大文件（只修不增）**：不要把新功能塞进 `lib/core.js`、`lib/desktop.js`、`lib/redteam/store-core.js` 或 `client.js` 主体；新能力必须拆成独立小模块（如 `lib/<feature>.js`），通过 `deps` 注入重依赖，再挂接到扩展点。
-3. **禁止新增循环依赖**：新增模块不得形成新的循环 import，不得反向依赖 `lib/index.js`。
-4. **不要随意给 `lib/core.js` 加 `export`**：公开导出面被 `scripts/test-patch-registry.mjs` 的 `EXPORT_EXTRA` 锁死，确需导出测试判定时必须同步登记。
-5. **不要手改生成产物**：
-   - 改演练台前端：只改 `lib/redteam/client.js`，然后运行 `npm run build:client`（严禁手改 `client.js` 中 `DRILL` 标记之间内容）。
-   - 改默认提示词槽：运行 `npm run embed-prompt` 生成 `lib/asset-table.js`（严禁手改 `SLOT_ROWS`）。
-6. **不要重排 `ALL_PATCHES`**：新补丁或新 replacement 只能追加在末尾，并同步 `scripts/test-patch-registry.mjs`、`docs/patch-gates.json`、`docs/patch-contracts.json`。
-7. **不要用 `--update` 掩盖失败**：`check-eol.mjs --update` 只用于登记有意新增的文本文件；`npm run test:baseline` 只用于锁高覆盖率，不得用来吞掉下跌。
-8. **不要提交私有/临时产物**：严禁把 `.tmp-*`、`*.tgz`、`*.bak`、`lib/default-prompt-inject.md` 提交进 git；不要开启在线更新（保持 `ONLINE_UPDATES_ENABLED = false`）。
-9. **任务收尾必须清场**：验证产物用 `.tmp-` 前缀（含一次性脚本 `scripts/tmp-*.mjs`），结论入档后产物即弃——收尾时跑 `npm run clean`（`scripts/clean-tmp.mjs`），并 `git status` + `ls .tmp-*` 双查，脏则当场清。小步跑测试本身是对的（防回归），错的是跑完不删（见 `docs/doc-governance.md` 事故档案 A2）。
+## 硬性红线（由 `platform:rules` 强制）
+
+1. **零第三方依赖**：不运行 `npm install <pkg>`；运行源码只允许 `node:` / 相对路径 / 宿主提供模块。
+2. **冻结大文件（只修不增）**：`lib/core.js`、`lib/desktop.js`、`lib/redteam/store-core.js`、`client.js` 受行数/字节预算锁定；新能力拆独立小模块（`lib/<feature>.js`），重依赖通过 `deps` 注入。
+3. **不新增循环依赖**：`lib/**` 只允许已知历史环；新模块不得反向依赖 `lib/index.js`。
+4. **不改公开导出面**：不要随意给 `lib/core.js` 加 `export`（`scripts/test-patch-registry.mjs` 锁死）。
+5. **不手改生成产物**：`client.js` 的 DRILL 区间只由 `npm run build:client` 生成；`lib/asset-table.js` 只由 `npm run embed-prompt` 生成。
+6. **不重排 `ALL_PATCHES`**：新补丁/新 replacement 只追加末尾；同步契约/闸表与测试。
+7. **不跳过门禁**：`check-eol --update` 只登记有意新增/删除的文本文件；`npm run test:baseline` 只锁上升后的覆盖率，不得吞下跌。
+8. **私有离线边界**：`lib/update.js` 保持 `ONLINE_UPDATES_ENABLED = false`；不提交凭据/Token、`.tmp-*`、`*.tgz`、`*.bak`、`lib/default-prompt-inject.md`。
+9. **任务收尾必须清场**：验证产物统一 `.tmp-` 前缀，收尾运行 `npm run clean`，再查 `git status` 与 `.tmp-*`。
 
 ## 常用扩展点速查
 
-- 装配入口与配置项：`lib/index.js`（`DEFAULTS` / `BOOLEAN_CONFIG_KEYS`）
+- 装配入口与配置项：`lib/index.js`（`DEFAULTS` / `BOOLEAN_CONFIG_KEYS`；README 配置表由 `docs.readme-config-sync` 强制同步）
 - 聊天命令：`lib/commands.js`（每条命令必须有备用名）
 - 模型工具：`lib/tools.js`（`parameters` 必须设 `additionalProperties: false`）
 - HTTP 路由：`lib/routes.js`（exact）、`lib/http-routes.js`（prefix）
-- 宿主补丁：`lib/patches/*.mjs`（先用 `scripts/new-patch.mjs` 推导最小唯一锚点）
+- 宿主补丁：`lib/patches/*.mjs`（用 `scripts/new-patch.mjs` 推导最小唯一锚点）
 - 演练台工具与 UI：`lib/redteam/tool-specs-*.js`、`lib/redteam/client.js`
-- 回归测试：`scripts/test-<主题>.mjs`（自动被 `npm test` 发现）
+- 回归测试：`scripts/test-<主题>.mjs`（自动被 `npm test` 与平台目录发现）
+- 隔离工具：`scripts/platform/sandbox.mjs`（`makeSandbox` / `withEnv` / `withPlatform`）；运行器 `scripts/platform/isolated-runner.mjs`
 
-## 行尾（EOL）速查
+## 行尾（EOL）
 
-`.gitattributes` 为 `* -text`，严禁改行尾策略。新增文件必须匹配目录多数派，并在 `git add` 后执行 `node scripts/check-eol.mjs --update`：
+`.gitattributes` 为 `* -text`，严禁改行尾策略。新增/删除文件后执行 `git add`，再 `node scripts/check-eol.mjs --update` 同步基线：
 
 - 根目录文件、`lib/`、`lib/redteam/`、`presets/redteam/`、`skills/redteam/` → **CRLF**
 - `lib/patches/`、`scripts/`（含全部 `test-*.mjs`）、`docs/` → **LF**
 
-## 跨平台测试与验收（CI 运行在 Linux）
+## 跨平台与隔离（CI 在 Linux）
 
-- 测试路径字面量一律用正斜杠 `/`；测试 `win32` 专属分支时显式伪造 `process.platform` 并在 `finally` 还原。
-- 涉及宿主探测 / shim / `applyPatchesAllHosts` 的测试，必须隔离 `DSH_BASE`、`DSH_HOME`、`PATH`、`APPDATA`、`LOCALAPPDATA`、`npm_config_prefix`。
-- **交付前必跑**：
-  - `npm run check`（必须 0 fail）
-  - 改了 `lib/redteam/client.js` 时先跑 `npm run build:client`
-  - 改了运行时逻辑或新增测试时加跑 `npm run test:full` 确认覆盖率棘轮不降
-  - 安装到本机 DSH 时只走 `npm run profile:install` + `npm run store:repair`，不要手工拷贝 `node_modules/dsh-purge`
+- 路径字面量一律用正斜杠 `/`；涉及 `process.platform === "win32"` 分支的用例显式伪造平台并在 `finally` 还原（`withPlatform`）。
+- 涉及宿主探测 / shim / `applyPatchesAllHosts` 的测试隔离 `DSH_BASE`、`DSH_HOME`、`PATH`、`APPDATA`、`LOCALAPPDATA`、`npm_config_prefix`；用 `makeSandbox` 或 `withEnv`。
+- 临时目录放 `os.tmpdir()` 并在清理；新测试不得使用 `.only`；测试文件保持 LF。
+- 交付前必跑：`npm run check`，改运行时逻辑/新增测试再加 `npm run test:full`，改 `lib/redteam/client.js` 先跑 `npm run build:client`。
+- 安装到本机只走 `npm run profile:install` / `npm run host:install`（或 `platform -- playbook install`），不要手工拷贝 `node_modules/dsh-purge` 或直接 `taskkill` 宿主。

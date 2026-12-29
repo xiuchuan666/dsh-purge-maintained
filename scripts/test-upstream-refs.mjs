@@ -53,7 +53,6 @@ const TOP_FILES = [
   'LICENSE-COMMERCIAL.md',
   'README.md',
   'release-notes.md',
-  'MAINTENANCE.md',
 ]
 
 const SCAN_DIRS = ['lib', 'bin', 'scripts', 'presets', 'skills', '.github']

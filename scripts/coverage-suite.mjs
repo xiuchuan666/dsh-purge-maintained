@@ -8,6 +8,8 @@
 //     两者错配是「守卫永远看不到新数据」这类静默故障的源头。
 //
 // 退出码：测试失败 → 测试的退出码；覆盖率跌破 → 1；环境问题 → 2。
+// 并行跑时分支总数偶发 ±1~7 抖动；`--stable`（npm run test:full:stable）加
+// --test-concurrency=1 串行跑测试文件，换取确定性覆盖率采集。
 
 import fs from 'node:fs'
 import path from 'node:path'
@@ -15,6 +17,7 @@ import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const STABLE = process.argv.includes('--stable')
 const COVERAGE_DIR = path.join(ROOT, '.tmp-coverage')
 const LCOV = path.join(COVERAGE_DIR, 'lcov.info')
 
@@ -41,6 +44,7 @@ function main() {
 
   const testArgs = [
     '--test',
+    ...(STABLE ? ['--test-concurrency=1'] : []),
     '--experimental-test-coverage',
     `--test-coverage-include=${INCLUDE}`,
     `--test-coverage-exclude=${EXCLUDE}`,
@@ -51,7 +55,7 @@ function main() {
     'scripts/test-*.mjs',
   ]
 
-  console.log(`[test:full] node ${testArgs.join(' ')}`)
+  console.log(`[test:full${STABLE ? ':stable' : ''}] node ${testArgs.join(' ')}`)
   const run = spawnSync(process.execPath, testArgs, { cwd: ROOT, stdio: 'inherit', shell: false })
   if (run.error) {
     console.error(`[test:full] 无法启动 node --test: ${run.error.message}`)
