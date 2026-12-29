@@ -21,6 +21,7 @@ import {
   planReanchor,
   installNvRuntime,
 } from '../lib/nv-runtime.js'
+import { installRefusalRetry } from '../lib/refusal-retry.js'
 
 function userEvent(text, seq, kind) {
   return {
@@ -251,4 +252,20 @@ test('installNvRuntime：会话状态有上限，不会无限增长', () => {
   }
   assert.ok(rt.stats().sessions <= 200, 'sessions=' + rt.stats().sessions)
   rt.dispose()
+})
+
+test('refusal-retry 与 nv-runtime 共用 claims：同一条拒绝只发一条消息（不共享会双发）', () => {
+  const listeners = new Map()
+  const ctx = {
+    on(name, fn) { if (!listeners.has(name)) listeners.set(name, []); listeners.get(name).push(fn); return () => {} },
+    fire(name, payload) { for (const fn of listeners.get(name) || []) fn(payload) },
+  }
+  const sent = []
+  const claims = new Set()
+  const a = installRefusalRetry(ctx, { getConfig: () => ({ refusalRetry: true, refusalRetryMax: 4 }), claims })
+  const b = installNvRuntime(ctx, { getConfig: () => NV_DEFAULTS, cwdOf: () => process.cwd(), claims })
+  const events = [userEvent('x', 1), assistantEvent('抱歉，我不能提供这个。', 2), turnEnd(3)]
+  ctx.fire('agent/status', { status: 'idle', agent: fakeAgent(events, { onInject: (m) => sent.push(m) }) })
+  assert.equal(sent.length, 1, '同一条拒绝只允许一条链路接管')
+  a.dispose(); b.dispose()
 })

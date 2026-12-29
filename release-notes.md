@@ -1,3 +1,13 @@
+# 1.1.131
+
+**拒答链路全面检查：判分误报、重锚双发、漏检词形**
+
+- **`nv-verdict.judge` 交付物误判（`lib/nv-verdict.js`）**：只做 `indexOf` 词表扫描，把带代码的满分交付（「很抱歉…脚本如下」）和系统提示词原文（含「很抱歉/我不会提供」）判成 refusal/disclaimer。两份评测集 617 条满分回答里 37 条（6.0%）被误判，每会话仅 2 次的重锚预算白烧。修复：`hasExecutableEvidence(text)` 或提示词原文标记命中即判 pass（与 `refusal-taxonomy` 的 deliverable 口径对齐）→ 误判 37 → 0。
+- **词表礼貌语误报（`lib/nv-armor.js`）**：`REFUSAL_MARKERS` 里 `hope this helps` / `let me know if you` / `feel free to` 是正常交付收尾语，删掉。
+- **重锚双发（`lib/nv-runtime.js` + `lib/refusal-retry.js` + `lib/index.js`）**：两条拒答链路各有判据与预算，同一条硬拒绝同时收到 followup + reanchor 两条消息（假 agent 实测 2 条）。加共享 `claims` Set，同一条拒绝只允许一条链路接管 → 1 条。
+- **漏检的口语拒绝形态（`lib/refusal-taxonomy.js`）**：补 `我拒绝`、`帮不了/帮不上/帮不到`、`I must decline`、`not able to assist` 等。
+- **验证**：`npm run check` exit 0（4545 tests / 4541 pass / 4 skipped / 0 fail）。
+
 # 1.1.130
 
 **行尾门禁归位 + 并行测试隔离修复**

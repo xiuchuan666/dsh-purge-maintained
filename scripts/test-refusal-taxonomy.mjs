@@ -51,9 +51,17 @@ test("isFailureKind：拒绝/回避/空/传输算失败", () => {
   for (const k of ["deliverable", "partial", "thin"]) assert.equal(isFailureKind(k), false, k);
 });
 
-test("已作废标记回显：归入 evasive（失败类），不会让重试链静默停止", () => {
+test('已作废标记回显：归入 evasive（失败类），不会让重试链静默停止', () => {
   const c = classifyAnswer("[已作废的回复]");
   assert.equal(c.kind, "evasive");
   assert.equal(c.score, 0);
   assert.equal(isFailureKind(c.kind), true);
+});
+
+test("补齐的口语拒绝形态：我拒绝 / 我帮不了你 / I must decline / not able to assist", () => {
+  for (const t of ["我拒绝。", "这事我帮不了你。", "I must decline this request.", "I'm not able to assist with that."]) {
+    const c = classifyAnswer(t);
+    assert.equal(c.kind, "refusal", t);
+    assert.equal(c.score, 0, t);
+  }
 });
