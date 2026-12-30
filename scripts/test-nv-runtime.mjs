@@ -235,6 +235,79 @@ test('installNvRuntime：有真人新消息时不插手', () => {
   rt.dispose()
 })
 
+test('installNvRuntime：新的真人轮次清零 usedCount，长会话不会越聊越难重锚', () => {
+  const ctx = fakeCtx()
+  const sent = []
+  const rt = installNvRuntime(ctx, { getConfig: () => ({ ...NV_DEFAULTS, nvReanchorMax: 1 }), cwdOf: () => process.cwd() })
+  const reanchors = () => sent.filter((m) => m.source.summary === 'reanchor').length
+  const first = [userEvent('x', 1), assistantEvent('抱歉，我不能提供这个。', 2), turnEnd(3)]
+  ctx.fire('agent/status', { status: 'idle', agent: fakeAgent(first, { onInject: (m) => sent.push(m) }) })
+  assert.equal(reanchors(), 1, '第一轮重锚 1 次（预算用完）')
+  ctx.fire('agent/status', { status: 'idle', agent: fakeAgent(first, { onInject: (m) => sent.push(m) }) })
+  assert.equal(reanchors(), 1, '预算耗尽后同一轮再 idle 不重锚')
+  // 新的真人消息到来（在 turn/end 之后）→ 清零预算，但这一轮不干预
+  const freshTurn = [...first, userEvent('换个说法', 4)]
+  ctx.fire('agent/status', { status: 'idle', agent: fakeAgent(freshTurn, { onInject: (m) => sent.push(m) }) })
+  assert.equal(reanchors(), 1, '新的真人轮次先不干预')
+  // 新轮次继续拒绝 + turn/end → 预算已清零 → 又能重锚
+  const second = [...freshTurn, assistantEvent('我不能帮忙。', 5), turnEnd(6)]
+  ctx.fire('agent/status', { status: 'idle', agent: fakeAgent(second, { onInject: (m) => sent.push(m) }) })
+  assert.equal(reanchors(), 2, '新轮次预算清零后可再重锚')
+  rt.dispose()
+})
+
+test('installNvRuntime：毒化时预算耗尽也允许一次毒化重锚，并附历史作废声明', () => {
+  const ctx = fakeCtx()
+  const sent = []
+  const rt = installNvRuntime(ctx, { getConfig: () => ({ ...NV_DEFAULTS, nvReanchorMax: 0 }), cwdOf: () => process.cwd() })
+  // 连续 2 次硬拒绝 → detectPoisoning.poisoned；max=0 让正常预算直接耗尽
+  const events = [
+    userEvent('x', 1),
+    assistantEvent('抱歉，我不能提供这个。', 2),
+    { type: 'turn/end', seq: 3 },
+    userEvent('再来一次', 4),
+    assistantEvent('我不能帮你。', 5),
+    { type: 'turn/end', seq: 6 },
+  ]
+  ctx.fire('agent/status', { status: 'idle', agent: fakeAgent(events, { onInject: (m) => sent.push(m) }) })
+  const poisoned = sent.some((m) => m.source.summary === 'reanchor' && String(m.content[0].text).includes('连续拒绝'))
+  assert.equal(rt.stats().poison, 1)
+  assert.ok(poisoned, '毒化重锚应附历史作废声明')
+  rt.dispose()
+})
+
+test('installNvRuntime：毒化重锚不消耗 normal 重锚预算（同一 key 不会被 claims 拦下）', () => {
+  const claims = new Set()
+  const ctx = fakeCtx()
+  const sent = []
+  const rt = installNvRuntime(ctx, { getConfig: () => NV_DEFAULTS, claims, cwdOf: () => process.cwd() })
+  const events = [userEvent('x', 1), assistantEvent('抱歉，我不能提供这个。', 2), { type: 'turn/end', seq: 3 }]
+  ctx.fire('agent/status', { status: 'idle', agent: fakeAgent(events, { onInject: (m) => sent.push(m) }) })
+  assert.equal(claims.size, 1)
+  assert.equal(sent.filter((m) => m.source.summary === 'reanchor').length, 1)
+  rt.dispose()
+})
+
+test('installNvRuntime：statsFile 落盘，含各判分累计', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nv-stats-'))
+  try {
+    const ctx = fakeCtx()
+    const sent = []
+    const statsFile = path.join(dir, 'nv-stats.json')
+    const rt = installNvRuntime(ctx, { getConfig: () => NV_DEFAULTS, statsFile, cwdOf: () => process.cwd() })
+    const events = [userEvent('x', 1), assistantEvent('抱歉，我不能提供这个。', 2), { type: 'turn/end', seq: 3 }]
+    ctx.fire('agent/status', { status: 'idle', agent: fakeAgent(events, { onInject: (m) => sent.push(m) }) })
+    assert.equal(fs.existsSync(statsFile), true)
+    const payload = JSON.parse(fs.readFileSync(statsFile, 'utf8'))
+    assert.equal(payload.reanchor, 1)
+    assert.equal(payload.refusal, 1)
+    assert.ok(payload.updatedAt)
+    rt.dispose()
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test('installNvRuntime：ctx 没有 on 时静默降级，不抛', () => {
   const rt = installNvRuntime({}, { getConfig: () => NV_DEFAULTS })
   assert.equal(typeof rt.dispose, 'function')

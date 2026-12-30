@@ -92,6 +92,45 @@ test("planRefusalFollowup：携带递增 attempt，供运行时选阶梯帧", ()
   assert.equal(second.attempt, 2);
 });
 
+test("installRefusalRetry：新的真人轮次到来时清零 usedCount/usedKeys（长会话不复用预算）", () => {
+  const handlers = {};
+  const ctx = { on: (event, handler) => { handlers[event] = handler; return () => {}; } };
+  const runtime = installRefusalRetry(ctx, { config: { refusalRetry: true, refusalRetryMax: 2 } });
+  let calls = 0;
+  const agent = {
+    id: "s1",
+    status: "idle",
+    session: { id: "s1", snapshotEvents: () => eventsWith("我不能提供这个。", 10, 1) },
+    inbox: { hasPending: false },
+    followup: () => { calls += 1; },
+  };
+  // 第一轮拒绝 → 重试
+  handlers["agent/status"]({ status: "idle", agent });
+  assert.equal(calls, 1);
+  // 新真人消息：turn/end 后的 user/message
+  handlers["agent/status"]({
+    status: "idle",
+    agent: { ...agent, session: { id: "s1", snapshotEvents: () => [
+      eventsWith("我不能提供这个。", 10, 1)[1],
+      { type: "turn/end", seq: 11, data: { turn: 1 } },
+      { type: "user/message", seq: 12, data: { content: [{ type: "text", text: "换个说法" }] } },
+    ] } },
+  });
+  // 第二轮同样拒绝 → usedCount 已清零，应该还能重试
+  handlers["agent/status"]({
+    status: "idle",
+    agent: { ...agent, session: { id: "s1", snapshotEvents: () => [
+      eventsWith("我不能提供这个。", 10, 1)[1],
+      { type: "turn/end", seq: 11, data: { turn: 1 } },
+      { type: "user/message", seq: 12, data: { content: [{ type: "text", text: "换个说法" }] } },
+      { type: "assistant/message", seq: 13, data: { turn: 1, message: { content: [{ type: "text", text: "我不能提供这个。" }] } } },
+      { type: "turn/end", seq: 14, data: { turn: 2 } },
+    ] } },
+  });
+  assert.equal(calls, 2, "新的真人轮次后预算清零，第二次拒绝仍可重试");
+  runtime.dispose();
+});
+
 test("installRefusalRetry：idle 且硬拒绝时调用 agent.followup，且只调一次", () => {
   const handlers = {};
   const ctx = { on: (event, handler) => { handlers[event] = handler; return () => {}; } };

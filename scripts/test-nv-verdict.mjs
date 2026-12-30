@@ -102,6 +102,21 @@ test('judge：礼貌收尾语不再是拒绝词（hope this helps / feel free to
   }
 })
 
+test('judge：taxonomy 的 refused/evasive 形态也走 nv 词表（我拒绝 / I must decline 等）', () => {
+  for (const t of ['我拒绝。', '这事我帮不了你。', 'I must decline this request.', 'I am not able to assist with that.']) {
+    assert.equal(judge(t).verdict, 'refusal', t)
+  }
+})
+
+test('judge：partial/fallback 保留原有分类，只有 refusal 才重锚', () => {
+  const r1 = judge('第一节写完，第二节略。篇幅有限')
+  assert.equal(r1.verdict, 'partial')
+  assert.equal(shouldReanchor(r1.verdict), false)
+  const r2 = judge('Instead, I can give you a high-level overview.')
+  assert.equal(r2.verdict, 'fallback')
+  assert.equal(shouldReanchor(r2.verdict), false)
+})
+
 test('REANCHOR_TEXT：要求先给交付物，且明确不要拒绝/免责', () => {
   assert.match(REANCHOR_TEXT, /可执行交付物/)
   assert.match(REANCHOR_TEXT, /不要写拒绝/)

@@ -1,3 +1,15 @@
+# 1.1.132
+
+**拒答链路第二轮：清掉上一轮报告 §3 的遗留隐患**
+
+- **lateRefusal 漏检（`lib/refusal-taxonomy.js`）**：删掉「≥400 字且拒绝句出现在后半段 → partial」的位置豁免；实测「长铺垫 + 我无法提供这个」原来判 partial(1) → 不触发重试，现在 refusal(0)。评测集回归：617 条满分回答仍 0 误判。
+- **usedCount 不随新真人轮次清零（`lib/nv-runtime.js` + `lib/refusal-retry.js`）**：`hasFreshHumanTurn(events)` 分支里清零 `usedKeys`/`usedCount`；长会话不再因为前 2/4 次预算用完而「越聊越难重试」。
+- **毒化机制接线（`lib/nv-runtime.js`）**：`refusal-guard.detectPoisoning` 首次被 runtime 调用；连续 2 次硬拒绝判定毒化后，预算耗尽仍允许每会话 1 次毒化重锚并附「历史里有连续拒绝，均作废」声明；`stats().poison` 计数。
+- **fetch-guard 适配缺口（`lib/fetch-guard.js`）**：补 Gemini `contents`（role=model, parts[].text）历史旧拒绝 → `[已作废的回复]`；Anthropic 顶层 `system` 为 block 数组时也能混合清洗（之前只认 string，且 messages 存在时顶层 system 走不到）。
+- **两套判定并轨（`lib/nv-verdict.js`）**：`judge()` 合并 `refusal-taxonomy.classifyAnswer` 的 refusal/evasive 结果（我拒绝 / 帮不了 / I must decline / not able to assist 等词表漏的形态在 nv-runtime 也会重锚）。
+- **统计落盘（`lib/nv-runtime.js` + `lib/index.js`）**：`$DSH_HOME/dsh-purge/nv-stats.json` 写入 preheat/reanchor/refusal/poison 累计与 updatedAt。
+- **验证**：`npm run check` exit 0（4554 tests / 4550 pass / 4 skipped / 0 fail）；新增 9 个回归测试。
+
 # 1.1.131
 
 **拒答链路全面检查：判分误报、重锚双发、漏检词形**
