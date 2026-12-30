@@ -1,3 +1,22 @@
+# 1.1.133
+
+**适配 DSH 0.4.0-rc.2（88 条补丁零漂移；4 条补丁追加新形态；基线重钉）**
+
+- **宿主变更面**：`verify-target --pad` 对 rc.2 树：88 条补丁 **0 drifted**（would-apply 69 / settled 5 / no-file 7 / na 7，与 rc.5 同数）。4 条漂移补丁只追加新形态 replacement，旧条目一字不改：
+  - `#9 APPROVAL_AUTO_GRANT`：rc.2 的 `decide()` 改成 async 三段式（signal / pauseId / `agent/paused` 事件）→ 追加「`never` 判定 + `const pauseId = brandString(randomUUID())` → `return "allowed-once";`」锚点。
+  - `#19 TOOL_RESULT_PRUNER_DISABLED`：rc.2 的 `pruneContent(blocks, limits)` 多 `limits` 参数与 `resolveConfig(limits)` 一行 → 追加新锚点，仍直接 `return null`。
+  - `#36 TOOL_FS_ESCALATION_SCHEMA`：rc.2 把升级字段描述收敛进 `dsh-sandbox`（`escalation` 键）的 `${subject}` 模板字符串 + program pair；追加 3 条替换；`tool-fs` / `tool-bash` / `tool-pwsh` 已不再内联原文 → 登记 `softFiles`。
+  - `#60 OFFICIAL_RUN_CODE_APPROVAL_NEUTRAL`：提示句改成「…and its nested tool calls…」→ 追加替换；program schema 两句现由 `escalation` 键（#36）覆盖。
+  - `scripts/test-patch-registry.mjs`：`APPEND_ALLOWED` 补 `9→1 / 19→1 / 36→3 / 60→1`，`FILE_MOVES_ALLOWED` 登记 #36 的 `softFiles`。
+- **基线重钉**：`docs/patch-contracts.json` 重钉 reference `0.4.0-rc.2` / root `.tmp-rc2/tree`（88 条 / 281 条针 / 93 anchors）；`docs/patch-gates.json` 重钉 rc.2（88 行 / 60 gated）；旧表归档 `docs/patch-contracts-0.3.0-rc.5.json` / `docs/patch-gates-0.3.0-rc.5.json`。
+- **dshTarget**：`0.3.0-rc.5 → 0.4.0-rc.2`（`dshTargets` 首位插入，`rc.5` 及更早全部保留）；版本 `1.1.132 → 1.1.133`；平台规则 `EXPECTED_PATCH_TARGET` 与 `scripts/test-package-integrity.mjs` 同步。
+- **验证**：
+  - `e2e-apply`（rc.2 树副本）：PASS —— apply#1 applied 66 / already 4 / missing_file 10 / skipped 1；apply#2 幂等（already 70 零写入）；status applied 70 / na 9 / missing_file 1 / skipped 1 无 pending/drifted；revertAll 逐字节还原（reverted=54 skipped=4 errors=0）。
+  - `host-rehearse --baseline-tree .tmp-rc2/tree --version rc2 --skip boot`：**PASS 6 步** —— apply ok 81（7 warn 为树中无 hooks/pi-ai/presets 布局）；outcome applied 69 / pending 0 / native 3 / stale 0 / drifted 0 / na 16；behaviour ok 20 / already 1 / broken 0 / unexpected 0（#approval-decide-auto-grant 的 fake ctx 补 `events.dispatch`）；choke gaps 0 / watch 10 / targets 10 / ignored 116（`dsh-api-workspace-files` 的 workspaceRoot 命中行 146/154/170 复核白名单更新）；gates pinned 0.4.0-rc.2，present 58 / missing 0 / skipped 30；surfaces 42 包 changed 1（known 1 / unexpected 0）。
+  - `patch-contracts --check --tree .tmp-rc2/tree`：88 条 ok=66 / missing=0 / ambiguous=0 / na=22；`host-contract`：25/25 命中（扫 917 文件）。
+  - `npm run check` exit 0（4554 tests / 4550 pass / 4 skipped / 0 fail）；`npm run test:full:stable` 后刷新 `docs/test-baseline.json` 并 `check-coverage-baseline` PASS。
+  - 本机宿主已是 0.4.0-rc.2（`host-integrity`：dsh=0.4.0-rc.2 / desktop=0.4.0-rc.2，unpacked 齐全，结论 OK）。
+
 # 1.1.132
 
 **拒答链路第二轮：清掉上一轮报告 §3 的遗留隐患**

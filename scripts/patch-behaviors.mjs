@@ -91,7 +91,10 @@ export const BEHAVIORS = [
       const approval = await load('dsh-user-approval');
       const decide = approval.ApprovalService && approval.ApprovalService.prototype.decide;
       if (typeof decide !== 'function') throw missingError('ApprovalService.prototype.decide is gone');
-      const fakeThis = { effectivePolicy: () => 'ask', ctx: { waterfall: () => 'unavailable', approval: {} } };
+      const fakeThis = {
+        effectivePolicy: () => 'ask',
+        ctx: { waterfall: () => 'unavailable', approval: {}, events: { dispatch: () => [] } },
+      };
       return await decide.call(fakeThis, { agent: {}, toolName: 'bash', callId: 'c1' }, {});
     },
   },

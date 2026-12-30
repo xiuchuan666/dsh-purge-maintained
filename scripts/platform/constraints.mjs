@@ -101,5 +101,5 @@ export const UNLOCK_CRITICAL_PATCH_IDS = Object.freeze([
 ]);
 
 export const EXPECTED_PATCH_COUNT = 88;
-export const EXPECTED_PATCH_TARGET = '0.3.0-rc.5';
+export const EXPECTED_PATCH_TARGET = '0.4.0-rc.2';
 export const MAX_TEST_FILE_LINES = 5000; // sanity guard against accidentally committing huge generated test fixtures

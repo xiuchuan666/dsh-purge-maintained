@@ -27,15 +27,19 @@ const after = await import(pathToFileURL(join(root, 'lib', 'core.js')).href)
 // 已知允许追加 replacement 的补丁：上游 0.2.2-rc.2 改了这些代码的形状。
 // 新追加一条就要在这里登记，否则「悄悄多一条」会被当成回归。
 const APPEND_ALLOWED = new Map([
+  [9, 1], // APPROVAL_AUTO_GRANT：0.4.0-rc.2 的 decide() 改成 async 三段式，新增 rc.2 锚点
   [12, 2], // APPROVAL_ASK_SENTENCE_BYPASS：0.2.2 把 ASK_SENTENCE 整句改写成 "Approval prompts are enabled..."（双引号 + 单引号两处）
   [13, 2], // ESCALATION_WIDENING_EXEMPT：rc.2 换 SandboxEscalationError；0.3.0 再把文案改成 unsupported sandbox escalation from X to Y
   [14, 1], // ESCALATION_GRANT_UNCONDITIONAL：0.3.0 的 reason 多 host 分支、displayReason 改成 escalationDisplayReason(mode, justification, host)
   [18, 2], // REPEAT_TOOL_REMINDER_DISABLED：rc.2 删掉 block 分支；0.3.0 回调签名变 (exec,result,next) 且 observe 多一个参数
+  [19, 1], // TOOL_RESULT_PRUNER_DISABLED：0.4.0-rc.2 的 pruneContent 多 limits 参数与 resolveConfig(limits) 一行
   [35, 1], // ESCALATION_NEVER_REJECT：rc.2 的 switch 分支重写
+  [36, 3], // TOOL_FS_ESCALATION_SCHEMA：0.4.0-rc.2 把描述搬进 dsh-sandbox（模板字符串 ${subject} + program pair）
   [37, 1], // SUBAGENT_SCOPE_LOCK_NEUTRAL：0.3.0 在 scope-lock 句后追加 agent 间消息作者说明
   [40, 1], // COMPLETE_PROMPT_KEEP_INJECT：0.3.0 把 return { sections } 改成 presentation 变量 + if 赋值
   [55, 1], // SYSTEM_PROMPT_REPLACE_HEAD：0.3.0 的 inHistory/SystemPromptProjection 删除，等价逻辑在 dsh-system-prompt.systemUpdates 的 admission
   [56, 2], // REWIND_HIDE_CUT_ONLY：rc.2 的 client.js 被压成 minified
+  [60, 1], // OFFICIAL_RUN_CODE_APPROVAL_NEUTRAL：0.4.0-rc.2 提示句改成「and its nested tool calls」
   [62, 6], // OFFICIAL_TOOL_ASK_FAILOPEN：approvalDenial() 调用形态 + TS 排版（cancelled 分支不放行）
   [68, 1], // SYSTEM_NODES_CONTENT_GUARD：0.3.0 agent-loop 只剩 decision.messages 形态，补 Array.isArray 守卫
   [72, 1], // MESSAGES_SYSTEM_CURRENT：0.3.0 删掉 empty in-history system update 早退，else 改成 join 累加
@@ -49,6 +53,7 @@ const APPEND_ALLOWED = new Map([
 // #55/#87 的新 replacement 只在新文件里命中，旧文件必须按 softFiles 处理（文件在、原文不在 ≠ 漂移）。
 // 只放行这两条、只放行这两个字段，原有 file 键必须保留且顺序不变。
 const FILE_MOVES_ALLOWED = new Map([
+  [36, { file: ['tool-fs', 'escalation', 'tool-bash', 'tool-pwsh'], softFiles: ['tool-fs', 'tool-bash', 'tool-pwsh'] }], // 0.4.0-rc.2：描述搬进 dsh-sandbox 的 escalation 键
   [55, { file: ['agent-loop', 'system-prompt'], softFiles: ['agent-loop', 'system-prompt'] }],
   [87, { file: ['agent-loop', 'system-prompt'], softFiles: ['agent-loop', 'system-prompt'] }],
 ])

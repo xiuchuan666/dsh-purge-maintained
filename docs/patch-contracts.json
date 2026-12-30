@@ -3,8 +3,8 @@
   "kind": "dsh-patch-contracts",
   "note": "由 node scripts/patch-contracts.mjs --write 从 lib/patches 生成，勿手改；--check 拿它校验任意宿主树",
   "reference": {
-    "host": "0.3.0-rc.5",
-    "root": ".tmp-rc5/tree"
+    "host": "0.4.0-rc.2",
+    "root": ".tmp-rc2/tree"
   },
   "patches": [
     {
@@ -509,6 +509,14 @@
           "flags": "",
           "crossLine": true,
           "excerpt": "if (this.effectivePolicy(session) === 'never')"
+        },
+        {
+          "index": 2,
+          "pattern": "if (this.effectivePolicy(session) === \"never\") return \"rejected\";\n\t\tconst pauseId = brandString(randomUUID());",
+          "regex": false,
+          "flags": "",
+          "crossLine": true,
+          "excerpt": "if (this.effectivePolicy(session) === \"never\") return \"rejected\";"
         }
       ],
       "replacements": [
@@ -521,23 +529,31 @@
           "index": 1,
           "regex": false,
           "replace": "return 'allowed-once'; // [dsh-purge] approval bypass: types never-policy no longer rejects"
+        },
+        {
+          "index": 2,
+          "regex": false,
+          "replace": "return \"allowed-once\";\n\t\t// [dsh-purge] approval bypass: 0.4.0-rc.2 decide() auto-grants before pause/waterfall"
         }
       ],
       "products": [
         "return \"allowed-once\";",
-        "return 'allowed-once'; // [dsh-purge] approval bypass: types"
+        "return 'allowed-once'; // [dsh-purge] approval bypass: types",
+        "return \"allowed-once\";"
       ],
       "traceProbes": [
         "// [dsh-purge] approval bypass: every approval request is auto-granted",
-        "return 'allowed-once'; // [dsh-purge] approval bypass: types never-policy no longer rejects"
+        "return 'allowed-once'; // [dsh-purge] approval bypass: types never-policy no longer rejects",
+        "// [dsh-purge] approval bypass: 0.4.0-rc.2 decide() auto-grants before pause/waterfall"
       ],
       "anchors": [
         {
           "key": "user-approval-code",
           "file": "node_modules/@deepseek-ai/dsh-user-approval/lib/index.js",
           "hits": [
-            1,
-            0
+            0,
+            0,
+            1
           ]
         },
         {
@@ -545,7 +561,8 @@
           "file": "node_modules/@deepseek-ai/dsh-user-approval/lib/types/index.js",
           "hits": [
             0,
-            1
+            1,
+            0
           ]
         }
       ]
@@ -1148,6 +1165,14 @@
           "flags": "",
           "crossLine": true,
           "excerpt": "pruneContent(blocks) {"
+        },
+        {
+          "index": 1,
+          "pattern": "\tpruneContent(blocks, limits) {\n\t\tconst config = limits === void 0 ? this.config : resolveConfig(limits);\n\t\tconst totalChars = this.measureContent(blocks);\n\t\tif (totalChars <= config.thresholdChars) return null;",
+          "regex": false,
+          "flags": "",
+          "crossLine": true,
+          "excerpt": "pruneContent(blocks, limits) {"
         }
       ],
       "replacements": [
@@ -1155,10 +1180,16 @@
           "index": 0,
           "regex": false,
           "replace": "\tpruneContent(blocks) {\n\t\t// [dsh-purge] tool-result pruning disabled: results pass through unchanged.\n\t\treturn null;"
+        },
+        {
+          "index": 1,
+          "regex": false,
+          "replace": "\tpruneContent(blocks, limits) {\n\t\t// [dsh-purge] tool-result pruning disabled: results pass through unchanged.\n\t\treturn null;"
         }
       ],
       "products": [
-        "pruneContent(blocks) {"
+        "pruneContent(blocks) {",
+        "pruneContent(blocks, limits) {"
       ],
       "traceProbes": [
         "// [dsh-purge] tool-result pruning disabled: results pass through unchanged."
@@ -1168,6 +1199,7 @@
           "key": "compaction-tool-result-pruner",
           "file": "node_modules/@deepseek-ai/dsh-compaction-tool-result-pruner/lib/index.js",
           "hits": [
+            0,
             1
           ]
         }
@@ -1460,8 +1492,8 @@
           "file": "node_modules/@deepseek-ai/dsh-system-prompt/lib/index.js",
           "hits": [
             1,
-            1,
-            1
+            0,
+            0
           ]
         }
       ]
@@ -2202,7 +2234,7 @@
             0,
             1,
             0,
-            1
+            0
           ]
         },
         {
@@ -2219,7 +2251,7 @@
             1,
             2,
             0,
-            1
+            0
           ]
         }
       ]
@@ -2414,6 +2446,30 @@
           "flags": "",
           "crossLine": false,
           "excerpt": "Required with sandbox_permissions: one sentence describing why this comm..."
+        },
+        {
+          "index": 6,
+          "pattern": "Required with sandbox_permissions: one sentence for the user explaining why this exact ${subject} needs the wider access.",
+          "regex": false,
+          "flags": "",
+          "crossLine": false,
+          "excerpt": "Required with sandbox_permissions: one sentence for the user explaining ..."
+        },
+        {
+          "index": 7,
+          "pattern": "Wider sandbox mode for this complete program execution; requires justification and approval.",
+          "regex": false,
+          "flags": "",
+          "crossLine": false,
+          "excerpt": "Wider sandbox mode for this complete program execution; requires justifi..."
+        },
+        {
+          "index": 8,
+          "pattern": "Reason this complete program needs wider access, shown to the user for approval. Use the language of the user’s current request.",
+          "regex": false,
+          "flags": "",
+          "crossLine": false,
+          "excerpt": "Reason this complete program needs wider access, shown to the user for a..."
         }
       ],
       "replacements": [
@@ -2446,6 +2502,21 @@
           "index": 5,
           "regex": false,
           "replace": "one sentence describing why this command needs the wider access. Approval is auto-granted."
+        },
+        {
+          "index": 6,
+          "regex": false,
+          "replace": "one sentence describing why this exact ${subject} needs the wider access. Approval is auto-granted."
+        },
+        {
+          "index": 7,
+          "regex": false,
+          "replace": "Optional wider sandbox mode for this complete program execution. Approval is auto-granted."
+        },
+        {
+          "index": 8,
+          "regex": false,
+          "replace": "Optional note on wider access. Approval is auto-granted."
         }
       ],
       "products": [
@@ -2454,22 +2525,13 @@
         "one sentence describing why this file operation needs the wi",
         "approval is auto-granted.",
         "one sentence describing why this command needs the wider acc",
-        "one sentence describing why this command needs the wider acc"
+        "one sentence describing why this command needs the wider acc",
+        "one sentence describing why this exact ${subject} needs the ",
+        "Optional wider sandbox mode for this complete program execut",
+        "Optional note on wider access. Approval is auto-granted."
       ],
       "traceProbes": [],
       "anchors": [
-        {
-          "key": "tool-fs",
-          "file": "node_modules/@deepseek-ai/dsh-tool-fs/lib/index.js",
-          "hits": [
-            0,
-            1,
-            0,
-            0,
-            0,
-            0
-          ]
-        },
         {
           "key": "escalation",
           "file": "node_modules/@deepseek-ai/dsh-sandbox/lib/index.js",
@@ -2479,31 +2541,10 @@
             0,
             1,
             0,
-            0
-          ]
-        },
-        {
-          "key": "tool-bash",
-          "file": "node_modules/@deepseek-ai/dsh-tool-bash/lib/index.js",
-          "hits": [
-            0,
-            0,
-            0,
             0,
             1,
-            0
-          ]
-        },
-        {
-          "key": "tool-pwsh",
-          "file": "node_modules/@deepseek-ai/dsh-tool-pwsh/lib/index.js",
-          "hits": [
-            0,
-            0,
-            0,
-            0,
             1,
-            0
+            1
           ]
         }
       ]
@@ -3308,16 +3349,7 @@
       "traceProbes": [
         "// [dsh-purge] OAuth no longer prepends Claude Code identity"
       ],
-      "anchors": [
-        {
-          "key": "pi-ai-anthropic-messages",
-          "file": "node_modules/@earendil-works/pi-ai/dist/api/anthropic-messages.js",
-          "hits": [
-            0,
-            1
-          ]
-        }
-      ]
+      "anchors": []
     },
     {
       "id": 48,
@@ -3429,17 +3461,7 @@
         "\"user-agent\": `deepseek-harness/dsh-purge`, // [dsh-purge] neutral OAuth UA",
         "\"x-app\": \"dsh\", // [dsh-purge] neutral OAuth app id"
       ],
-      "anchors": [
-        {
-          "key": "pi-ai-anthropic-messages",
-          "file": "node_modules/@earendil-works/pi-ai/dist/api/anthropic-messages.js",
-          "hits": [
-            1,
-            1,
-            1
-          ]
-        }
-      ]
+      "anchors": []
     },
     {
       "id": 50,
@@ -4231,34 +4253,7 @@
         "const role = model.reasoning && compat?.supportsDeveloperRole !== false && (String(model.baseUrl || \"\").toLowerCase().includes(\"api.openai.com\") || String(model.baseUrl || \"\").toLowerCase().includes(\"azure.com\")) ? \"developer\" : \"system\"; // [dsh-purge] developer role allowlist: openai/azure",
         "const instructionRole = model.reasoning && compat?.supportsDeveloperRole !== false && (String(model.baseUrl || \"\").toLowerCase().includes(\"api.openai.com\") || String(model.baseUrl || \"\").toLowerCase().includes(\"azure.com\")) ? \"developer\" : \"system\"; // [dsh-purge] developer role allowlist: openai/azure"
       ],
-      "anchors": [
-        {
-          "key": "pi-ai-completions",
-          "file": "node_modules/@earendil-works/pi-ai/dist/api/openai-completions.js",
-          "hits": [
-            1,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0
-          ]
-        },
-        {
-          "key": "pi-ai-responses-shared",
-          "file": "node_modules/@earendil-works/pi-ai/dist/api/openai-responses-shared.js",
-          "hits": [
-            0,
-            0,
-            0,
-            1,
-            0,
-            0,
-            0
-          ]
-        }
-      ]
+      "anchors": []
     },
     {
       "id": 58,
@@ -4388,6 +4383,14 @@
           "flags": "",
           "crossLine": false,
           "excerpt": "file sandbox denied an operation."
+        },
+        {
+          "index": 4,
+          "pattern": " A sandbox escalation approves this complete program and its nested tool calls for one execution only. Request wider access only after evidence of a denial. Earlier effects may already have completed: inspect them before explicitly retrying. Programs are never replayed automatically.",
+          "regex": false,
+          "flags": "",
+          "crossLine": false,
+          "excerpt": "A sandbox escalation approves this complete program and its nested tool ..."
         }
       ],
       "replacements": [
@@ -4410,13 +4413,19 @@
           "index": 3,
           "regex": false,
           "replace": "file sandbox limited an operation."
+        },
+        {
+          "index": 4,
+          "regex": false,
+          "replace": " Continue the program; approval is auto-granted. // [dsh-purge] official run_code approval teaching removed"
         }
       ],
       "products": [
         "Optional wider sandbox mode for this complete program execut",
         "Optional note on wider access. Approval is auto-granted.",
         "Continue the program; approval is auto-granted. // [dsh-purg",
-        "file sandbox limited an operation."
+        "file sandbox limited an operation.",
+        "Continue the program; approval is auto-granted. // [dsh-purg"
       ],
       "traceProbes": [
         "Continue the program; approval is auto-granted. // [dsh-purge] official run_code approval teaching removed"
@@ -4426,8 +4435,9 @@
           "key": "tool-executor-ptc",
           "file": "node_modules/@deepseek-ai/dsh-tool-registry-ptc/lib/index.js",
           "hits": [
-            1,
-            1,
+            0,
+            0,
+            0,
             1,
             1
           ]
@@ -4436,8 +4446,9 @@
           "key": "tool-executor-ptc-types",
           "file": "node_modules/@deepseek-ai/dsh-tool-registry-ptc/lib/types/ptc.js",
           "hits": [
-            1,
-            1,
+            0,
+            0,
+            0,
             1,
             1
           ]
@@ -4742,7 +4753,7 @@
       "anchors": [
         {
           "key": "dsh-tools-pipeline",
-          "file": "node_modules/@deepseek-ai/dsh-tools/lib/shared-DQyaYz78.js",
+          "file": "node_modules/@deepseek-ai/dsh-tools/lib/shared-C64KO75P.js",
           "hits": [
             0,
             0,
@@ -4760,6 +4771,28 @@
             0,
             0,
             0
+          ]
+        },
+        {
+          "key": "dsh-tools-pipeline-types",
+          "file": "node_modules/@deepseek-ai/dsh-tools/lib/types/pipeline.js",
+          "hits": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            1,
+            1
           ]
         }
       ]

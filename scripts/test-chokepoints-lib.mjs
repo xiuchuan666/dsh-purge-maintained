@@ -241,8 +241,9 @@ test("人工复核非闸门：包内全部命中行都在 REVIEWED_NON_GATES 才
   const pkg = "dsh-api-workspace-files";
   const rel = pkg + "/lib/index.js";
   const reviewed = [
-    { rel, line: 572, text: "workspaceRoot: ctx.sandboxPolicy.resolve({ session: live }).workspaceRoot" },
-    { rel, line: 578, text: "workspaceRoot: ... ?? ctx.sandboxPolicy.workspaceRoot" },
+    { rel, line: 146, text: "const workspaceRoot = ctx.sandboxPolicy.resolve({ session: live }).workspaceRoot" },
+    { rel, line: 154, text: "const fallbackRoot = stored.header.cwd ?? ctx.sandboxPolicy.workspaceRoot" },
+    { rel, line: 170, text: "rootBinding(snapshot.values.workingDirectory ?? observation.header.cwd ?? ctx.sandboxPolicy.workspaceRoot, ...)" },
   ];
   // 两行都已复核 → 整组进 ignored，理由写明复核结论
   const all = rowsFor({ [shape]: reviewed }, [{ pkg }], new Set());
@@ -257,13 +258,13 @@ test("人工复核非闸门：包内全部命中行都在 REVIEWED_NON_GATES 才
   assert.equal(resPartial.gaps.length, 1);
   assert.equal(resPartial.gaps[0].pkg, pkg);
   // 行号漂移（同包同形状但换了行）→ 也不降级
-  const moved = rowsFor({ [shape]: [{ rel, line: 573, text: reviewed[0].text }] }, [{ pkg }], new Set());
+  const moved = rowsFor({ [shape]: [{ rel, line: 147, text: reviewed[0].text }] }, [{ pkg }], new Set());
   assert.equal(findGaps(moved).gaps.length, 1);
   // 站点级同样生效
   const sites = coverageOf(sitesOf({ [shape]: reviewed }), []);
   const siteAll = findSiteGaps(sites);
   assert.equal(siteAll.gaps.length, 0);
-  assert.equal(siteAll.ignored.length, 2);
+  assert.equal(siteAll.ignored.length, 3);
   assert.ok(siteAll.ignored.every((s) => /人工复核非闸门/.test(s.reason)));
 });
 

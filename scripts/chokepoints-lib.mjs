@@ -327,12 +327,16 @@ const UPSTREAM = {
  */
 const REVIEWED_NON_GATES = new Map([
   [
-    "sandbox-policy|dsh-api-workspace-files|dsh-api-workspace-files/lib/index.js:572",
+    "sandbox-policy|dsh-api-workspace-files|dsh-api-workspace-files/lib/index.js:146",
     "只读 workspaceRoot 路径（文件预览/目录浏览用），不读 mode、无拒绝分支，不是限制闸门",
   ],
   [
-    "sandbox-policy|dsh-api-workspace-files|dsh-api-workspace-files/lib/index.js:578",
+    "sandbox-policy|dsh-api-workspace-files|dsh-api-workspace-files/lib/index.js:154",
     "只读 workspaceRoot 路径（同上，stored session 分支），不读 mode、无拒绝分支，不是限制闸门",
+  ],
+  [
+    "sandbox-policy|dsh-api-workspace-files|dsh-api-workspace-files/lib/index.js:170",
+    "只读 workspaceRoot 路径（同上，snapshot 根绑定回退分支），不读 mode、无拒绝分支，不是限制闸门",
   ],
 ]);
 
