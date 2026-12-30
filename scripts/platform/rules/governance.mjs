@@ -28,7 +28,7 @@ export const governanceRules = [
       if (badPeers.length) badFields.push(`peerDependencies(${badPeers.join(',')})`);
       const offenders = [];
       for (const dir of SOURCE_ROOTS) {
-        for (const file of listFiles(ctx.root, dir, { extensions: ['.js', '.mjs'] })) {
+        for (const file of listFiles(ctx.root, dir, { extensions: ['.js', '.mjs', '.cjs'] })) {
           const text = readText(ctx.root, file, '');
           for (const spec of collectModuleSpecifiers(text)) {
             if (spec.startsWith('.') || spec.startsWith('/') || spec.startsWith('node:')) continue;
@@ -183,8 +183,11 @@ export const governanceRules = [
       const problems = [];
       for (const token of required) if (!check.includes(token)) problems.push(`check 链缺少 ${token}`);
       for (const [name, cmd] of Object.entries(pkg.scripts || {})) {
-        const m = /(?:^|&&|\s)node\s+(scripts\/[\w./-]+\.mjs|bin\/[\w./-]+\.js)/.exec(cmd);
-        if (m && !exists(ctx.root, m[1])) problems.push(`scripts.${name} 指向不存在的文件 ${m[1]}`);
+        // 一条 script 里可能串多个 node 入口（check 链就是）；旧实现只取第一处，
+        // 后面被删掉的脚本路径永远不会被发现。
+        for (const m of String(cmd || '').matchAll(/(?:^|&&|\|\||;|\s)node\s+(scripts\/[\w./-]+\.mjs|bin\/[\w./-]+\.js)(?=\s|$|[;&|])/g)) {
+          if (!exists(ctx.root, m[1])) problems.push(`scripts.${name} 指向不存在的文件 ${m[1]}`);
+        }
       }
       return { ok: problems.length === 0, detail: problems.join('; ') };
     },

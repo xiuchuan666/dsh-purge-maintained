@@ -12,7 +12,7 @@ export const AREAS = Object.freeze([
   {
     id: 'platform',
     title: '测试平台 / 治理规则执行器',
-    match: /^test-platform-(rules|runner|docs|catalog)\.mjs$/,
+    match: /^test-platform-(rules|runner|docs|catalog|cli)\.mjs$/,
   },
   {
     id: 'governance',

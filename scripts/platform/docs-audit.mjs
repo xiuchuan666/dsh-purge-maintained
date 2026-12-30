@@ -27,19 +27,26 @@ function lineCount(text) {
 /** Extract markdown link/image targets outside fenced code blocks and inline code. */
 export function extractMarkdownLinks(text) {
   const out = [];
-  let inFence = null;
+  let fence = null; // { char, len } — closing fence must use the same char and at least the same length
   for (const line of String(text || '').split(/\r?\n/)) {
-    const m = /^\s*(```+|~~~+)/.exec(line);
+    const m = /^\s{0,3}(`{3,}|~{3,})(.*)$/.exec(line);
     if (m) {
-      if (!inFence) inFence = m[1][0];
-      else if (line.trim().startsWith(inFence.repeat(3))) inFence = null;
-      continue;
+      const run = m[1];
+      if (!fence) {
+        fence = { char: run[0], len: run.length };
+        continue;
+      }
+      if (run[0] === fence.char && run.length >= fence.len && m[2].trim() === '') {
+        fence = null;
+        continue;
+      }
     }
-    if (inFence) continue;
+    if (fence) continue;
     const withoutInline = line.replace(/`[^`]*`/g, '');
-    const re = /!?\[[^\]]*\]\(\s*([^)\s]+)(?:\s+["'][^"']*["'])?\s*\)/g;
+    // 目标可用 <...> 包住（允许空格），也支持普通形式；测试用 __test_target__ 标记。
+    const re = /!?\[[^\]]*\]\(\s*(?:<([^>\n]+)>|([^)\s]+))(?:\s+["'][^"']*["'])?\s*\)/g;
     let hit;
-    while ((hit = re.exec(withoutInline))) out.push({ line: line.trim(), target: hit[1] });
+    while ((hit = re.exec(withoutInline))) out.push({ line: line.trim(), target: hit[1] !== undefined ? hit[1] : hit[2] });
   }
   return out;
 }
@@ -55,6 +62,8 @@ export function resolveMarkdownLink(fromFile, target) {
   try { decoded = decodeURIComponent(clean); } catch { /* keep raw */ }
   const baseDir = path.posix.dirname(posix(fromFile));
   const joined = path.posix.normalize(path.posix.join(baseDir === '.' ? '' : baseDir, decoded));
+  // `../../outside` must not become a "valid" link just because the file exists outside the repo.
+  if (joined === '..' || joined.startsWith('../')) return null;
   return joined.replace(/^\.\//, '');
 }
 
@@ -91,7 +100,10 @@ export function auditDocs(root = REPO_ROOT, options = {}) {
       for (const link of extractMarkdownLinks(text)) {
         if (isExternalLink(link.target)) continue;
         const resolved = resolveMarkdownLink(file, link.target);
-        if (!resolved) continue;
+        if (!resolved) {
+          issues.push({ kind: 'dead-link', file, detail: `${link.target} 越出仓库根（行：${link.line.slice(0, 80)}）` });
+          continue;
+        }
         if (!fs.existsSync(path.join(root, resolved))) {
           issues.push({ kind: 'dead-link', file, detail: `${link.target} -> ${resolved} 不存在（行：${link.line.slice(0, 80)}）` });
         }

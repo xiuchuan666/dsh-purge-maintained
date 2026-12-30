@@ -86,6 +86,19 @@ test('cycle detector: 报告已知 4 文件环，源码注释里的示例 import
   assert.deepEqual(cycles, [['a.js', 'b.js'], ['c.js']]);
 });
 
+test('rule engine: startedAt 是开始时间；onResult 回调抛错不打断剩余规则', async () => {
+  const rules = [
+    defineRule({ id: 'a.one', area: 'a', title: 'one', run: () => true }),
+    defineRule({ id: 'a.two', area: 'a', title: 'two', run: () => true }),
+  ];
+  const before = Date.now();
+  const report = await runRules(rules, { root: REPO_ROOT, onResult: () => { throw new Error('callback boom'); } });
+  assert.equal(report.results.length, 2);
+  assert.equal(report.ok, true);
+  const started = Date.parse(report.startedAt);
+  assert.ok(started >= before - 1000 && started <= Date.now(), `startedAt 应落在本次运行附近: ${report.startedAt}`);
+});
+
 test('Rule fixture: 被删文档复活会被 docs.deleted-absent 抓到（旧文档内容不得回滚成 prose）', async () => {
   const sandbox = makeSandbox('dsh-platform-rules-');
   try {

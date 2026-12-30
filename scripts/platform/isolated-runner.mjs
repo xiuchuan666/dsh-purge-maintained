@@ -115,8 +115,10 @@ export async function runTests(options) {
     onResult = null,
     extraEnv = null,
   } = options || {};
-  const all = requested && requested.length ? requested.map(posix) : discoverTestFiles(root);
-  const files = all.filter((f) => fs.existsSync(path.join(root, f)));
+  const all = Array.isArray(requested) ? requested.map(posix) : discoverTestFiles(root);
+  const unique = [...new Set(all)];
+  const missing = unique.filter((f) => !fs.existsSync(path.join(root, f)));
+  const files = unique.filter((f) => fs.existsSync(path.join(root, f)));
   const results = new Array(files.length);
   const started = performance.now();
   let next = 0;
@@ -149,7 +151,9 @@ export async function runTests(options) {
         output: last.ok ? '' : [last.stderr, last.stdout].filter(Boolean).join('\n'),
       };
       results[index] = result;
-      if (typeof onResult === 'function') onResult(result);
+      if (typeof onResult === 'function') {
+        try { onResult(result); } catch { /* 回调异常不能中断整个 runner */ }
+      }
     }
   });
   await Promise.all(workers);
@@ -165,8 +169,9 @@ export async function runTests(options) {
     schema: 'dsh-platform-test-run/1',
     startedAt: new Date().toISOString(),
     durationMs: Math.round(performance.now() - started),
-    ok: counts.failed === 0 && counts.timeout === 0,
+    ok: counts.failed === 0 && counts.timeout === 0 && missing.length === 0,
     counts,
+    missing,
     jobs: workerCount,
     retries,
     isolate,
@@ -189,6 +194,9 @@ export function formatTestRun(result, { json = false, quiet = false, limitOutput
     }
   }
   const c = result.counts;
+  if (Array.isArray(result.missing) && result.missing.length) {
+    lines.push(`[platform:test] missing files: ${result.missing.join(', ')}`);
+  }
   lines.push(`[platform:test] ${c.total} files: ${c.passed} passed / ${c.flaky} flaky / ${c.failed} failed / ${c.timeout} timeout (${result.durationMs}ms, jobs=${result.jobs}, retries=${result.retries}, isolate=${result.isolate})`);
   return lines.join('\n');
 }

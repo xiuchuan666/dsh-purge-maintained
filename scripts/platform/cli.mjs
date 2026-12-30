@@ -13,11 +13,16 @@ import { pathToFileURL } from 'node:url';
 import { REPO_ROOT, exists, readJson, runCommand } from './common.mjs';
 import { runRules, formatRuleReport } from './rules-engine.mjs';
 import { ALL_RULES, RULE_AREAS } from './rules/index.mjs';
-import { buildCatalog, formatCatalog, areaForTest, discoverTestFiles } from './catalog.mjs';
+import { buildCatalog, formatCatalog, areaForTest, discoverTestFiles, AREAS } from './catalog.mjs';
 import { auditDocs } from './docs-audit.mjs';
 import { PLAYBOOKS, playbooksText } from './playbooks.mjs';
 import { runTests, formatTestRun } from './isolated-runner.mjs';
 import { PLATFORM_SCHEMA } from './constraints.mjs';
+
+// Boolean flags never consume the following positional token: `test --quiet file.mjs`
+// must keep file.mjs in options._ instead of turning options.quiet into the filename.
+const BOOLEAN_FLAGS = new Set(['json', 'quiet', 'no-isolate', 'help', 'h']);
+const FALSEY = /^(?:false|0|no|off)$/i;
 
 function parseArgs(argv) {
   const out = { _: [] };
@@ -26,8 +31,18 @@ function parseArgs(argv) {
     if (!a.startsWith('--')) { out._.push(a); continue; }
     const eq = a.indexOf('=');
     let key; let value;
-    if (eq >= 0) { key = a.slice(2, eq); value = a.slice(eq + 1); }
-    else { key = a.slice(2); const next = argv[i + 1]; if (next !== undefined && !next.startsWith('--')) { value = next; i += 1; } else value = true; }
+    if (eq >= 0) {
+      key = a.slice(2, eq);
+      value = a.slice(eq + 1);
+      if (BOOLEAN_FLAGS.has(key)) value = !FALSEY.test(value.trim());
+    } else {
+      key = a.slice(2);
+      if (BOOLEAN_FLAGS.has(key)) value = true;
+      else {
+        const next = argv[i + 1];
+        if (next !== undefined && !next.startsWith('--')) { value = next; i += 1; } else value = true;
+      }
+    }
     out[key] = value;
   }
   return out;
@@ -54,11 +69,18 @@ function printHelp() {
 
 async function cmdRules(options) {
   const root = resolveRoot(options);
-  const report = await runRules(ALL_RULES, {
-    root,
-    areas: csv(options.area),
-    ids: csv(options.id),
-  });
+  const areas = csv(options.area);
+  const ids = csv(options.id);
+  const badAreas = areas.filter((a) => !RULE_AREAS.includes(a));
+  const badIds = ids.filter((id) => !ALL_RULES.some((r) => r.id === id));
+  if (badAreas.length || badIds.length) {
+    const parts = [];
+    if (badAreas.length) parts.push(`未知 rule area: ${badAreas.join(', ')}（可选: ${RULE_AREAS.join(', ')}）`);
+    if (badIds.length) parts.push(`未知 rule id: ${badIds.join(', ')}`);
+    console.error(`[platform:rules] ${parts.join('；')}`);
+    return 2;
+  }
+  const report = await runRules(ALL_RULES, { root, areas, ids });
   // Attach the path/command hints without polluting rule results.
   if (options.json) process.stdout.write(formatRuleReport(report, { json: true }) + '\n');
   else process.stdout.write(formatRuleReport(report, { quiet: options.quiet === true }) + '\n');
@@ -97,14 +119,30 @@ async function cmdTest(options) {
       }
       return clean;
     });
+    const missing = files.filter((f) => !exists(root, f));
+    if (missing.length) {
+      console.error(`[platform:test] 找不到测试文件: ${missing.join(', ')}`);
+      return 2;
+    }
   }
   if (options.area) {
-    const wanted = new Set(csv(options.area));
+    const wanted = csv(options.area);
+    const knownAreas = new Set(AREAS.map((a) => a.id));
+    const unknownAreas = wanted.filter((a) => !knownAreas.has(a));
+    if (unknownAreas.length) {
+      console.error(`[platform:test] 未知 area: ${unknownAreas.join(', ')}（可选: ${[...knownAreas].join(', ')}）`);
+      return 2;
+    }
     const base = files || discoverTestFiles(root);
+    const wantedSet = new Set(wanted);
     files = base.filter((f) => {
       const area = areaForTest(f);
-      return area && wanted.has(area.id);
+      return area && wantedSet.has(area.id);
     });
+  }
+  if (Array.isArray(files) && files.length === 0) {
+    console.error('[platform:test] 没有匹配的测试文件（检查 --area 或文件名）');
+    return 2;
   }
   const result = await runTests({
     root,
@@ -155,12 +193,18 @@ function cmdDoctor(options) {
   }
   let leftovers = [];
   try {
-    leftovers = fs.readdirSync(root).filter((n) => /^(?:\.tmp-|.*\.log$)/.test(n));
+    leftovers = fs.readdirSync(root).filter((n) => /^(?:\.tmp-|.*\.log$|.*\.tgz$|.*\.bak$)/.test(n));
     const stmp = exists(root, 'scripts') ? fs.readdirSync(path.join(root, 'scripts')).filter((n) => /^tmp-.*\.mjs$/.test(n)) : [];
     leftovers.push(...stmp.map((n) => `scripts/${n}`));
   } catch { /* ignore */ }
   checks.push({ id: 'temp-artifacts', ok: leftovers.length === 0, level: leftovers.length ? 'warn' : 'ok', detail: leftovers.length ? `${leftovers.length} 个临时产物待 npm run clean：${leftovers.slice(0, 8).join(', ')}` : '无临时产物残留' });
-  const filesToCheck = ['scripts/platform/cli.mjs', 'scripts/platform/rules/index.mjs', 'scripts/platform/isolated-runner.mjs', 'scripts/platform/docs-audit.mjs', 'scripts/platform/playbooks.mjs', 'scripts/platform/rules-engine.mjs'];
+  const filesToCheck = [
+    'scripts/platform/cli.mjs', 'scripts/platform/common.mjs', 'scripts/platform/constraints.mjs',
+    'scripts/platform/catalog.mjs', 'scripts/platform/sandbox.mjs', 'scripts/platform/rules-engine.mjs',
+    'scripts/platform/rules/index.mjs', 'scripts/platform/rules/governance.mjs', 'scripts/platform/rules/docs.mjs',
+    'scripts/platform/rules/patches.mjs', 'scripts/platform/rules/tests.mjs', 'scripts/platform/rules/incidents.mjs',
+    'scripts/platform/isolated-runner.mjs', 'scripts/platform/docs-audit.mjs', 'scripts/platform/playbooks.mjs',
+  ];
   const missing = filesToCheck.filter((f) => !exists(root, f));
   checks.push({ id: 'platform-files', ok: missing.length === 0, level: missing.length ? 'fail' : 'ok', detail: missing.length ? `缺失: ${missing.join(', ')}` : `${filesToCheck.length} 个平台模块齐全` });
   try {
@@ -203,4 +247,4 @@ if (isMain) {
   main().then((code) => { process.exitCode = code; }).catch((error) => { console.error(error && error.stack ? error.stack : String(error)); process.exitCode = 2; });
 }
 
-export { main };
+export { main, parseArgs, BOOLEAN_FLAGS };

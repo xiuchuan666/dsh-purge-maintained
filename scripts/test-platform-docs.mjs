@@ -102,3 +102,25 @@ test('doc-audit CLI: --json 输出合法报告并以 0 退出（当前仓库）'
   assert.equal(json.ok, true);
   assert.ok(json.totals.docs >= 3);
 });
+
+test('docs: 围栏长度严格匹配（4 反引号内的 ``` 不关闭围栏）；<> 目标可含空格；越界链接判死链', () => {
+  const md = ['````md', '[a](x.md)', '```', '[b](y.md)', '````', '[c](z.md)'].join('\n');
+  assert.deepEqual(extractMarkdownLinks(md).map((l) => l.target), ['z.md']);
+  assert.deepEqual(extractMarkdownLinks('[x](<my file.md>)').map((l) => l.target), ['my file.md']);
+  assert.equal(resolveMarkdownLink('README.md', '../../outside.md'), null);
+  const sandbox = makeSandbox('dsh-platform-docs2-');
+  try {
+    fs.writeFileSync(path.join(sandbox.dir, 'README.md'), '# T\n[escape](../../outside.txt)\n');
+    const report = auditDocs(sandbox.dir, { livingDocs: ['README.md'], deletedDocs: [], exempt: [], sizeLimits: { 'README.md': 100 } });
+    assert.ok(report.issues.some((i) => i.kind === 'dead-link' && /越出仓库根/.test(i.detail)));
+  } finally {
+    sandbox.cleanup();
+  }
+});
+
+test('docs: README 配置表重复键被标出（parseReadmeConfigTable.duplicates）', () => {
+  const text = ['## 配置项', '| `enabled` | `true` | a |', '| `enabled` | `false` | b |'].join('\n');
+  const parsed = parseReadmeConfigTable(text);
+  assert.deepEqual(parsed.duplicates, ['enabled']);
+  assert.equal(parsed.rows.length, 2);
+});

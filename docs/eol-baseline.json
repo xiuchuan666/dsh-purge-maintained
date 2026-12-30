@@ -489,6 +489,7 @@
     "scripts/test-patch-registry.mjs": "lf",
     "scripts/test-patch-upgrade.mjs": "lf",
     "scripts/test-platform-catalog.mjs": "lf",
+    "scripts/test-platform-cli.mjs": "lf",
     "scripts/test-platform-config-edges.mjs": "lf",
     "scripts/test-platform-config.mjs": "lf",
     "scripts/test-platform-docs.mjs": "lf",

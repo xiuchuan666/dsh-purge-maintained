@@ -1,3 +1,16 @@
+# 1.1.134
+
+**测试平台 bug 修复与补强：CLI 参数/筛选校验、隔离与 runner 修正、docs-audit 边界**
+
+- **CLI 参数解析（`scripts/platform/cli.mjs`）**：布尔开关 `--quiet` / `--json` / `--no-isolate` 以前会把后面的位置参数当成自己的值吞掉（`test --quiet scripts/test-x.mjs` 会变成 options.quiet='scripts/test-x.mjs' 且跑全量）；现在布尔开关不消费下一个 token，`--json=false` 等显式值也能解析；`parseArgs` / `BOOLEAN_FLAGS` 导出供单测。
+- **CLI 筛选校验**：未知 `--area` / `--id` / 显式不存在的测试文件以前静默退出 0（`test --area bogus` 更会回退跑全量 193 个文件；`rules --area nope` 显示 `0 rules` 且全绿）；现在返回 2 并打印可选值 / 缺失文件名 / 空选择报错。
+- **runner（`scripts/platform/isolated-runner.mjs`）**：`files: []` 不再回退到 `discoverTestFiles`（空选择 = 0 个文件，不是全量）；重复文件去重；缺失文件进 `result.missing` 且 `ok=false`；`onResult` 回调异常不再打断整个 run。
+- **sandbox（`scripts/platform/sandbox.mjs`）**：`buildWorkerEnv` 清掉父进程泄漏的 `DSH_WEB_URL` / `DSH_SESSION_ID` / `DSH_DESKTOP_INSTALL` / `DSH_PURGE_*`；`withPlatform` 对 async 回调等到 promise settle 再还原（之前 `await` 后已恢复真实平台）；`cleanup` 加 Windows 删除重试。
+- **docs-audit（`scripts/platform/docs-audit.mjs`）**：围栏按字符与长度匹配（之前 4 反引号围栏里的 ` ``` ` 会提前关闭围栏，把代码块里的链接当真链接）；支持 `<...>` 含空格的链接目标；`../` 越出仓库根的链接不再靠仓库外文件存在混过；README 配置表重复键由 `parseReadmeConfigTable.duplicates` 报出。
+- **规则与引擎**：`governance.check-chain` 检查一条 script 里的**所有** `node scripts/...` 入口（原来只看第一处）；`governance.zero-deps` 纳入 `.cjs`；`tests.discovery-health` 的 `.only` 检查覆盖 `it.only` / `suite.only`；`runRules` 的 `startedAt` 记录开始时间、`onResult` 回调异常隔离；`platform -- doctor` 补齐平台模块清单（15 个）与 `.tgz` / `.bak` 残留检查。
+- **测试**：新增 `scripts/test-platform-cli.mjs`（5 条）+ `test-platform-runner` 2 条 + `test-platform-docs` 2 条 + `test-platform-rules` 1 条，共 10 条回归；`catalog.mjs` 的 `platform` 域纳入 `test-platform-cli.mjs`。
+- **验证**：`npm run check` exit 0（4564 tests / 4560 pass / 4 skipped / 0 fail）；`npm run platform:rules` 29/29；`npm run platform -- doctor` OK（194 tests / 9 areas，15 个平台模块）；`npm run test:full:stable` 后刷新覆盖率基线 PASS。
+
 # 1.1.133
 
 **适配 DSH 0.4.0-rc.2（88 条补丁零漂移；4 条补丁追加新形态；基线重钉）**

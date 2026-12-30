@@ -150,3 +150,53 @@ test('platform common: 路径统一 POSIX、stableJson 键排序、listFiles 跳
     sandbox.cleanup();
   }
 });
+
+test('sandbox: buildWorkerEnv 清除父进程泄漏的 DSH_*；withPlatform 支持 async 回调', async () => {
+  const sandbox = makeSandbox('dsh-platform-env-');
+  try {
+    const env = buildWorkerEnv({
+      DSH_HOME: 'real-home', DSH_WEB_URL: 'http://127.0.0.1:1', DSH_SESSION_ID: 's1',
+      DSH_DESKTOP_INSTALL: 'C:/real', DSH_PURGE_FOO: '1', KEEP_ME: 'yes',
+    }, sandbox.dir);
+    for (const key of ['DSH_WEB_URL', 'DSH_SESSION_ID', 'DSH_DESKTOP_INSTALL', 'DSH_PURGE_FOO']) {
+      assert.equal(key in env, false, `${key} 不应泄漏到沙箱`);
+    }
+    assert.equal(env.KEEP_ME, 'yes');
+    assert.equal(env.DSH_PLATFORM_ISOLATED, '1');
+
+    const original = process.platform;
+    const fake = original === 'win32' ? 'linux' : 'win32';
+    const seen = await withPlatform(fake, async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      return process.platform;
+    });
+    assert.equal(seen, fake, 'await 之后仍应看到 fake platform');
+    assert.equal(process.platform, original);
+    await assert.rejects(() => withPlatform(fake, async () => { throw new Error('async-boom'); }), /async-boom/);
+    assert.equal(process.platform, original);
+  } finally {
+    sandbox.cleanup();
+  }
+});
+
+test('isolated runner: files:[] 不回退全量发现；缺失文件与重复文件如实报告', async () => {
+  const sandbox = makeSandbox('dsh-platform-runner2-');
+  try {
+    writeFixture(sandbox.dir, 'scripts/test-ok.mjs', [
+      'import test from "node:test";',
+      'test("ok", () => {});',
+      '',
+    ].join(LF));
+    const empty = await runTests({ root: sandbox.dir, files: [], jobs: 1 });
+    assert.equal(empty.counts.total, 0, '空选择必须跑 0 个文件，不能回退到 discoverTestFiles');
+    assert.equal(empty.ok, true);
+    const dup = await runTests({ root: sandbox.dir, files: ['scripts/test-ok.mjs', 'scripts/test-ok.mjs'], jobs: 1 });
+    assert.equal(dup.counts.total, 1, '重复文件应去重');
+    const miss = await runTests({ root: sandbox.dir, files: ['scripts/test-nope.mjs'], jobs: 1 });
+    assert.equal(miss.ok, false, '请求的测试文件不存在时不能报 ok');
+    assert.deepEqual(miss.missing, ['scripts/test-nope.mjs']);
+    assert.match(formatTestRun(miss, { quiet: true }), /missing files: scripts\/test-nope\.mjs/);
+  } finally {
+    sandbox.cleanup();
+  }
+});

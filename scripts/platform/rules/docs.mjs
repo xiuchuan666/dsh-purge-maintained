@@ -10,7 +10,9 @@ export function parseReadmeConfigTable(readmeText) {
   const lines = String(readmeText || '').split(/\r?\n/);
   const start = lines.findIndex((l) => /^##\s+配置项\s*$/.test(l.trim()));
   const rows = [];
-  if (start < 0) return { foundSection: false, rows };
+  const duplicates = [];
+  const seen = new Set();
+  if (start < 0) return { foundSection: false, rows, duplicates };
   for (let i = start + 1; i < lines.length; i += 1) {
     const line = lines[i];
     if (/^##\s+/.test(line)) break;
@@ -28,8 +30,10 @@ export function parseReadmeConfigTable(readmeText) {
       try { value = JSON.parse(raw); } catch { value = raw; }
     }
     rows.push({ key, value, raw: m[2].trim() });
+    if (seen.has(key)) duplicates.push(key);
+    seen.add(key);
   }
-  return { foundSection: true, rows };
+  return { foundSection: true, rows, duplicates };
 }
 
 export const docsRules = [
@@ -95,8 +99,15 @@ export const docsRules = [
       if (!parsed.foundSection) return { ok: false, detail: 'README 缺少 ## 配置项 小节' };
       const mod = await import(pathToFileURL(path.join(ctx.root, 'lib/index.js')).href);
       const defaults = mod.normalizeConfig({});
-      const rows = new Map(parsed.rows.map((r) => [r.key, r]));
+      const rows = new Map();
       const problems = [];
+      for (const r of parsed.rows) {
+        if (rows.has(r.key)) problems.push(`README 配置表重复键 ${r.key}`);
+        rows.set(r.key, r);
+      }
+      for (const key of parsed.duplicates || []) {
+        if (!problems.some((p) => p.includes(`重复键 ${key}`))) problems.push(`README 配置表重复键 ${key}`);
+      }
       for (const [key, val] of Object.entries(defaults)) {
         const row = rows.get(key);
         if (!row) { problems.push(`README 缺键 ${key}`); continue; }

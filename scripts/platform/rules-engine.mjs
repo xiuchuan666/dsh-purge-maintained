@@ -42,6 +42,7 @@ export async function runRules(rules, options = {}) {
     return true;
   });
   const results = [];
+  const startedAt = new Date().toISOString();
   const startedAll = performance.now();
   for (const rule of selected) {
     const started = performance.now();
@@ -77,13 +78,15 @@ export async function runRules(rules, options = {}) {
       durationMs: Math.round((performance.now() - started) * 100) / 100,
     };
     results.push(result);
-    if (typeof onResult === 'function') onResult(result);
+    if (typeof onResult === 'function') {
+      try { onResult(result); } catch { /* 回调异常不能打断剩余规则 */ }
+    }
   }
   const counts = { total: results.length, pass: 0, fail: 0, warn: 0 };
   for (const r of results) counts[r.status] += 1;
   return {
     schema: PLATFORM_SCHEMA,
-    startedAt: new Date().toISOString(),
+    startedAt,
     durationMs: Math.round((performance.now() - startedAll) * 100) / 100,
     ok: counts.fail === 0,
     counts,

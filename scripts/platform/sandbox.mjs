@@ -24,7 +24,9 @@ export function makeSandbox(prefix = 'dsh-platform-sandbox-') {
     appdata: at('appdata'),
     localappdata: at('localappdata'),
     cleanup() {
-      try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ }
+      try {
+        fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+      } catch { /* ignore */ }
     },
   };
 }
@@ -40,7 +42,8 @@ export function buildWorkerEnv(baseEnv = process.env, sandboxDir, options = {}) 
   const { isolatePath = false } = options;
   const env = { ...baseEnv };
   const dir = sandboxDir;
-  const set = (k, v) => { env[k] = v; };
+  const owned = new Set();
+  const set = (k, v) => { env[k] = v; owned.add(k); };
   set('DSH_HOME', path.join(dir, 'dsh-home'));
   set('DSH_BASE', path.join(dir, 'dsh-base'));
   set('DSH_INSTALL_DIR', path.join(dir, 'dsh-install'));
@@ -63,6 +66,11 @@ export function buildWorkerEnv(baseEnv = process.env, sandboxDir, options = {}) 
   delete env.NODE_TEST_CONTEXT;
   delete env.NODE_TEST_REPORTER;
   delete env.NODE_TEST_WORKER_ID;
+  // Any other host-specific DSH_* (DSH_WEB_URL / DSH_SESSION_ID / DSH_DESKTOP_INSTALL /
+  // DSH_PURGE_*) must not leak from the parent environment into the sandbox.
+  for (const key of Object.keys(env)) {
+    if (key.startsWith('DSH_') && !owned.has(key)) delete env[key];
+  }
   if (isolatePath) {
     const nodeDir = path.dirname(process.execPath);
     const sys = process.platform === 'win32'
@@ -98,9 +106,21 @@ export async function withEnv(vars, fn) {
 export function withPlatform(platform, fn) {
   const desc = Object.getOwnPropertyDescriptor(process, 'platform');
   Object.defineProperty(process, 'platform', { value: platform, configurable: true });
-  try {
-    return fn();
-  } finally {
+  const restore = () => {
     if (desc) Object.defineProperty(process, 'platform', desc);
+  };
+  let result;
+  try {
+    result = fn();
+  } catch (error) {
+    restore();
+    throw error;
   }
+  // Async callbacks keep the fake platform until the returned promise settles;
+  // restoring synchronously here left every post-await check seeing the real OS.
+  if (result && typeof result.then === 'function') {
+    return Promise.resolve(result).finally(restore);
+  }
+  restore();
+  return result;
 }

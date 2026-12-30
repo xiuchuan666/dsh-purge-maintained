@@ -28,7 +28,7 @@ export const testRules = [
         const lines = text.split(/\r?\n/);
         if (!text.trim()) { problems.push(`${file}: 空文件`); continue; }
         if (!/node:test/.test(text)) problems.push(`${file}: 未使用 node:test`);
-        if (/\btest\.only\s*\(|\bdescribe\.only\s*\(/.test(text)) problems.push(`${file}: 含 .only`);
+        if (/\b(?:test|it|describe|suite)\.only\s*\(/.test(text)) problems.push(`${file}: 含 .only`);
         if (text.includes('\r\n')) problems.push(`${file}: 非 LF 行尾`);
         const st = statText(ctx.root, file);
         if (st && st.lines > MAX_TEST_FILE_LINES) problems.push(`${file}: ${st.lines} 行超过 ${MAX_TEST_FILE_LINES}`);
