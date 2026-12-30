@@ -77,6 +77,7 @@ export const PLAYBOOKS = Object.freeze([
       { do: '换树前校验 unpacked overlay 与 probe：node scripts/extract-asar.mjs ...；node scripts/host-integrity.mjs；失败自动回滚。', files: ['scripts/host-integrity.mjs'] },
       { do: 'profile 插件只走 node scripts/profile-install.mjs --tgz <tgz> --exe <exe> --apply [--force]；journal pending 时先 --rollback。', files: ['scripts/profile-install.mjs'] },
       { do: '装后：host-smoke、host-gc（先 dry-run）、store-repair（必要时）。不要手工改 profile/package.json 或 pnpm-lock。', files: ['scripts/host-smoke.mjs', 'scripts/host-gc.mjs', 'scripts/store-repair.mjs'] },
+      { do: '一键安装/卸载：薄壳 install.ps1 / install.sh / uninstall.ps1 / uninstall.sh（仓库外会自动拉 main.zip）→ node scripts/oneclick.mjs install|uninstall|doctor|backups|restore；更新走事务式 profile-install，首装走 pnpm add 引导，回滚点在 $DSH_HOME/plugin-backups/dsh-purge/。', files: ['scripts/oneclick.mjs', 'install.ps1', 'install.sh', 'uninstall.ps1', 'uninstall.sh', '一键安装.bat', '一键卸载.bat'] },
       { do: '需要重启宿主时用独立于宿主进程树的 detached 进程（Win32_Process.Create/cmd），不要在当前会话直接 taskkill 宿主。' },
     ],
   },

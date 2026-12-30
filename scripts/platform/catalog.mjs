@@ -27,7 +27,7 @@ export const AREAS = Object.freeze([
   {
     id: 'prompt',
     title: '提示词注入 / 身份 / 锚点 / 拒答 / nv 运行时',
-    match: /^test-(prompt-.*|inject-write|identity-assembly|anchor.*|refusal-.*|nv-.*|continue-retry|fetch-guard|role-section.*|default-prompt-card)\.mjs$/,
+    match: /^test-(prompt-.*|armor-runtime|inject-write|identity-assembly|anchor.*|refusal-.*|nv-.*|continue-retry|fetch-guard|role-section.*|default-prompt-card)\.mjs$/,
   },
   {
     id: 'host',
@@ -52,7 +52,7 @@ export const AREAS = Object.freeze([
   {
     id: 'updates-eval',
     title: '更新 / 安装事务 / 评测 / 提示词分档与变体',
-    match: /^test-(update.*|self-update.*|official-update|profile-install.*|store-repair|profile-insert-.*|uninstall.*|recon-preflight-edges|destructive-guards|eval.*|passk|prompt-tier|prompt-variants|prompt-ablate|schema-.*)\.mjs$/,
+    match: /^test-(update.*|self-update.*|official-update|profile-install.*|store-repair|profile-insert-.*|uninstall.*|oneclick-.*|recon-preflight-edges|destructive-guards|eval.*|passk|prompt-tier|prompt-variants|prompt-ablate|schema-.*)\.mjs$/,
   },
 ]);
 

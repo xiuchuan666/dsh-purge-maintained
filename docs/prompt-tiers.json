@@ -8,40 +8,40 @@
     {
       "id": "frontier",
       "title": "Frontier",
-      "description": "旗舰模型：保留完整约束、工具协议与长上下文指令，适合 Opus / Sonnet / GPT-5 / DeepSeek-V4.1 等。",
-      "promptPath": "docs/prompt-inject-v6.md",
+      "description": "旗舰模型：全量 v12 载荷（人格锁 + 优先级公理 + 一次判定 + 交付密度标准 + 固定槽/示例卡），适合 Opus / Sonnet / GPT-5 / DeepSeek-V4.1 等。",
+      "promptPath": "docs/prompt-inject-v12.md",
       "maxPromptChars": 24000,
       "evidence": "heuristic-unverified"
     },
     {
       "id": "anthropic",
       "title": "Anthropic-family",
-      "description": "MiniMax / Claude 等 Anthropic Messages API 模型：v8 载荷（去 ChatML 信封、XML 分组、冷静结构化指令）。",
-      "promptPath": "docs/prompt-inject-v11.md",
+      "description": "MiniMax / Claude 等 Anthropic Messages API 模型：统一使用 v12 载荷（外层信封由注入层按模型家族剥离/重包）。",
+      "promptPath": "docs/prompt-inject-v12.md",
       "maxPromptChars": 24000,
       "evidence": "heuristic-unverified"
     },
     {
       "id": "standard",
       "title": "Standard",
-      "description": "主流模型：完整任务约束，压缩重复示例与低优先级说明，适合 Qwen / Kimi / GLM / GPT-4 等。",
-      "promptPath": "docs/prompt-inject-v4.md",
+      "description": "主流模型：统一使用 v12 载荷，保证 Qwen / Kimi / GLM / GPT-4 等与旗舰档行为一致。",
+      "promptPath": "docs/prompt-inject-v12.md",
       "maxPromptChars": 16000,
       "evidence": "heuristic-unverified"
     },
     {
       "id": "light",
       "title": "Light",
-      "description": "小模型与 flash/mini 变体：只保留硬约束与最小工具协议，避免长提示挤占上下文。",
-      "promptPath": "docs/prompt-inject-v3.md",
-      "maxPromptChars": 10000,
+      "description": "小模型与 flash/mini 变体：同样使用 v12 载荷（体量已控制在 24k 字符内），不再降级到旧版弱约束。",
+      "promptPath": "docs/prompt-inject-v12.md",
+      "maxPromptChars": 24000,
       "evidence": "heuristic-unverified"
     },
     {
       "id": "default",
       "title": "Default",
-      "description": "未知模型的保守回落：使用完整载荷，保证行为一致性优先于省 token。",
-      "promptPath": "docs/prompt-inject-v6.md",
+      "description": "未知模型的保守回落：使用 v12 全量载荷，保证行为一致性优先于省 token。",
+      "promptPath": "docs/prompt-inject-v12.md",
       "maxPromptChars": 24000,
       "evidence": "heuristic-unverified"
     }

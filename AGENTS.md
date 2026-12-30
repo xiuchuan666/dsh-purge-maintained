@@ -37,6 +37,7 @@
 - 演练台工具与 UI：`lib/redteam/tool-specs-*.js`、`lib/redteam/client.js`
 - 回归测试：`scripts/test-<主题>.mjs`（自动被 `npm test` 与平台目录发现）
 - 隔离工具：`scripts/platform/sandbox.mjs`（`makeSandbox` / `withEnv` / `withPlatform`）；运行器 `scripts/platform/isolated-runner.mjs`
+- 一键安装/卸载：`scripts/oneclick.mjs`（install / uninstall / doctor / backups / restore）；薄壳 `install.ps1` / `install.sh` / `uninstall.ps1` / `uninstall.sh` / `一键安装.bat` / `一键卸载.bat`；回滚点在 `$DSH_HOME/plugin-backups/dsh-purge/`，版本 1.1.135 起。
 
 ## 行尾（EOL）
 

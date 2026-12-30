@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "capturedAt": "2026-12-30T09:22:54.461Z",
-  "commit": "dc8bdab",
+  "capturedAt": "2026-12-30T12:26:29.080Z",
+  "commit": "4996f97",
   "note": "棘轮基线：只许涨。刷新用 npm run test:baseline",
   "files": {
     "lib/anchor.js": {
@@ -101,12 +101,12 @@
       "brf": 215
     },
     "lib/core.js": {
-      "lh": 5188,
+      "lh": 5190,
       "lf": 5605,
       "fnh": 353,
       "fnf": 366,
       "brh": 1911,
-      "brf": 2233
+      "brf": 2230
     },
     "lib/desktop.js": {
       "lh": 1855,
@@ -193,7 +193,7 @@
       "lf": 103,
       "fnh": 10,
       "fnf": 11,
-      "brh": 27,
+      "brh": 28,
       "brf": 43
     },
     "lib/host-install.js": {
@@ -370,7 +370,7 @@
       "fnh": 63,
       "fnf": 69,
       "brh": 206,
-      "brf": 303
+      "brf": 305
     },
     "lib/patch-outcome.mjs": {
       "lh": 330,
@@ -469,20 +469,20 @@
       "brf": 108
     },
     "lib/profile-insert.js": {
-      "lh": 412,
-      "lf": 412,
-      "fnh": 20,
-      "fnf": 20,
-      "brh": 177,
-      "brf": 193
+      "lh": 527,
+      "lf": 537,
+      "fnh": 26,
+      "fnf": 26,
+      "brh": 236,
+      "brf": 267
     },
     "lib/profile-install.js": {
-      "lh": 750,
-      "lf": 805,
+      "lh": 764,
+      "lf": 810,
       "fnh": 39,
       "fnf": 46,
-      "brh": 261,
-      "brf": 352
+      "brh": 270,
+      "brf": 356
     },
     "lib/prompt-ablate.js": {
       "lh": 100,
@@ -498,7 +498,7 @@
       "fnh": 25,
       "fnf": 25,
       "brh": 121,
-      "brf": 144
+      "brf": 145
     },
     "lib/prompt-std.js": {
       "lh": 77,
@@ -618,7 +618,7 @@
       "fnh": 165,
       "fnf": 169,
       "brh": 606,
-      "brf": 752
+      "brf": 755
     },
     "lib/redteam/score-rules.js": {
       "lh": 940,
@@ -658,7 +658,7 @@
       "fnh": 254,
       "fnf": 259,
       "brh": 1410,
-      "brf": 1619
+      "brf": 1612
     },
     "lib/redteam/tool-specs-evidence.js": {
       "lh": 234,
@@ -881,8 +881,8 @@
       "lf": 316,
       "fnh": 22,
       "fnf": 24,
-      "brh": 123,
-      "brf": 135
+      "brh": 124,
+      "brf": 136
     },
     "lib/update.js": {
       "lh": 1011,

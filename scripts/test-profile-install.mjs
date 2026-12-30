@@ -195,6 +195,44 @@ test("rewriteLockText：file: 依赖的 importer/key/version 一起换", () => {
   assert.doesNotMatch(result.text, /dsh-purge-1\.1\.97\.tgz/);
 });
 
+test("rewriteLockText：file: 来源的锁段 version 字段是包版本号（不是来源串）时，用 version 选项更新", () => {
+  const from = "file:../../plugins/dsh-purge-1.1.97.tgz";
+  const to = "file:../../plugins/dsh-purge-1.1.98.tgz";
+  // 真实 pnpm-lock：key / specifier / tarball 是 file: 来源串，但 packages 段的 version 是包的 semver 版本号。
+  const before = [
+    "lockfileVersion: '9.0'",
+    "",
+    "importers:",
+    "",
+    "  .:",
+    "    dependencies:",
+    "      dsh-purge:",
+    "        specifier: " + from,
+    "        version: " + from,
+    "",
+    "packages:",
+    "",
+    "  dsh-purge@" + from + ":",
+    "    resolution: {integrity: sha512-OLD, tarball: " + from + "}",
+    "    version: 1.1.97",
+    "    engines: {node: '>=24'}",
+    "",
+    "snapshots:",
+    "",
+    "  dsh-purge@" + from + ": {}",
+    "",
+  ].join("\n");
+  const result = rewriteLockText(before, { from: from, to: to, integrity: "sha512-NEW", tarball: to, version: "1.1.98" });
+  assert.equal(result.found, true);
+  assert.match(result.text, /^    version: 1\.1\.98$/m);
+  assert.match(result.text, /engines: \{node: '>=24'\}/);
+  assert.doesNotMatch(result.text, /1\.1\.97/);
+  // 不给 version 选项时保持旧行为：只按 token 替换，semver 的 version 行不动
+  const kept = rewriteLockText(before, { from: from, to: to });
+  assert.match(kept.text, /^    version: 1\.1\.97$/m);
+  assert.match(kept.text, /dsh-purge@file:\.\.\/\.\.\/plugins\/dsh-purge-1\.1\.98\.tgz:/);
+});
+
 test("rewriteLockText：没有 dsh-purge 段时原样返回 found:false", () => {
   const before = lockText({ purge: false });
   const result = rewriteLockText(before, { from: "1.1.97", to: "1.1.98" });

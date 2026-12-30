@@ -1,3 +1,19 @@
+# 1.1.135
+
+**一键安装 / 一键卸载：仿 dsh-infinite-gen-n 的快速开始（install.ps1 / install.sh / uninstall.ps1 / uninstall.sh / 一键安装.bat / 一键卸载.bat + scripts/oneclick.mjs 引擎）**
+
+- **薄壳（根目录）**：`install.ps1` / `install.sh`、`uninstall.ps1` / `uninstall.sh` 各自自包含：找 node（`DSH_PURGE_NODE` → DSH 自带 node → PATH），在仓库里就直接跑，不在仓库就从 GitHub 拉 `main.zip`（`--remote` 强制、`--repo` 换源、`-LocalZip` / `-f` 用离线 zip）解压后跑；Windows 双击 `一键安装.bat`（= `install.ps1 -Force -Apply`）/ `一键卸载.bat`。参数对齐参考项目：`-Profile -DshHome -LocalZip -DryRun -Force -Apply -NoBackup -NoRestart -ListBackups -Restore -Doctor -Remote`；sh 侧 `-p --home -f -n -F -a -l -r -d --no-restart --remote --repo`。
+- **引擎（`scripts/oneclick.mjs`，`npm run oneclick`）**：`install / uninstall / doctor / backups / restore <stamp>` 五个子命令。`install` 按 profile 现状自动选路：已有 `dsh-purge` 依赖 + 锁段 → `lib/profile-install.js` 的 `planProfileInstall` / `applyInstall` 事务式更新；没装过 → `pnpm add file:../../plugins/dsh-purge-<ver>.tgz`（优先 DSH 内置 node + pnpm.mjs）首次引导，再 `ensureAllProfileInstall` 补 `dsh.profile.bundles` / `cordis.patch.yml` insert / `allowBuilds`，并写 `strictDepBuilds: false` 兜住 pnpm 11/12 拦 postinstall 的 `ERR_PNPM_IGNORED_BUILDS`（pnpm 退出码非 0 但包已落盘时警告后继续）。
+- **回滚点**：动文件前快照到 `$DSH_HOME/plugin-backups/dsh-purge/<stamp>/`（`package.json`、`pnpm-lock.yaml`、`cordis.patch.yml`、`pnpm-workspace.yaml` 与已安装插件目录，`meta.json` 记 from/to 版本）；`-ListBackups` / `backups` 列出，`-Restore` / `restore <stamp>` 原样写回；首次引导失败自动用回滚点还原（含 `pnpm-workspace.yaml`）。
+- **宿主进程**：桌面 profile 默认先关宿主（`taskkill` + 等进程退出）、装完（或 `-Apply` 之后）重启；`-NoRestart` / `--no-restart` 只改文件；`--exe ""` 完全不管进程（测试用）。web profile 与非 Windows 不碰进程。
+- **`--apply`**：`install -Apply`（`一键安装.bat` 默认）装完直接跑 `bin/dsh-purge.js --apply`，把 88 条补丁一次打上；失败不推翻安装，退出码 1 并提示重试。
+- **卸载（`uninstall`）**：`pnpm remove dsh-purge`（失败或没有 pnpm 时回退直接改写）→ `bin/dsh-purge.js --uninstall` 还原宿主补丁 / shim / cmd-flash 并清 `$DSH_HOME/dsh-purge` → 扫尾：`stripPluginFromPackage` 摘依赖与 bundles、`removeProfileBodyInsert` 摘 `cordis.patch.yml` 的 dsh-purge insert、删 `node_modules/dsh-purge`；`--purge-backups` 才删回滚点。
+- **`lib/profile-insert.js`**：新增 `stripPurgeInsertBlock`（与 `ensureProfileBodyInsert` 互逆：整块 / 混合 insert 都能摘，块后同缩进注释不误删，保留 CRLF）与 `removeProfileBodyInsert`。
+- **`lib/profile-install.js` 锁文件修复**：`rewriteLockText` 新增 `version` 选项，`applyInstall` 传 `plan.expectedVersion` —— 原来 `file:` 来源升级时 packages 段的 `version:` 字段（包版本号，不是来源串）会停在旧版本，现在跟着变成新版本。
+- **`-Doctor` / `doctor`**：只读检查 DSH_HOME、profile、已安装版本与源码版本、宿主 exe / 是否运行、pnpm、回滚点、applied 记录、SLOT 长度、必需文件、依赖 / bundles / insert / 锁段；`DOCTOR-OK`（exit 0）或 `DOCTOR-FAIL（n 项异常）`（exit 4）。
+- **测试**：新增 `scripts/test-oneclick-install.mjs`（42 条：参数解析 / insert 摘除 / 回滚点 / findPnpm / 事务式安装 / 首次引导（注入假 pnpm）/ 卸载 / doctor / main 退出码 / 薄壳静态断言 + Windows 上 PowerShell 实机 `-Doctor` 与 `-DryRun`）；`catalog.mjs` 的 `updates-eval` 域纳入 `oneclick-.*`；`test-profile-install.mjs` 补一条锁文件 version 字段回归。
+- **文档与入口**：README 安装章改写为「快速开始（一键安装 / 一键卸载）」；`package.json` 加 `oneclick` 脚本；`playbook install` 与 `AGENTS.md` 扩展点速查各加一条。
+
 # 1.1.134
 
 **测试平台 bug 修复与补强：CLI 参数/筛选校验、隔离与 runner 修正、docs-audit 边界**

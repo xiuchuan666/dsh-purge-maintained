@@ -1,6 +1,6 @@
 # dsh-purge · 本机维护副本
 
-**Version 1.1.134** · Node.js >= 24 · 适配 dsh `0.4.0-rc.2`
+**Version 1.1.135** · Node.js >= 24 · 适配 dsh `0.4.0-rc.2`
 
 这是 `dsh-purge` 的**私有维护基线**，不是面向公众分发的仓库。
 
@@ -8,7 +8,7 @@
 
 | 事实 | 值 |
 |---|---|
-| 版本 | 1.1.134 |
+| 版本 | 1.1.135 |
 | 运行时依赖 | 零（只用 Node 内置模块） |
 | 目标宿主 | `@deepseek-ai/dsh` 0.4.0-rc.2（另兼容 0.3.0-rc.5 / 0.3.0-rc.4 / 0.3.0-rc.3 / 0.3.0-rc.2 / 0.3.0-rc.1 / 0.2.2-rc.5 / 0.2.2-rc.3 / 0.2.2-rc.2 / 0.2.2-rc.1 / 0.2.1-rc.5 / 0.2.1-rc.2） |
 | 补丁条数 | 88 条（`PATCHES` 10 / `CODE_PATCHES` 3 / `ENGINE_PATCHES` 8 / `NEW_TOOL_PATCHES` 67，按数组顺序应用） |
@@ -20,7 +20,7 @@
 ## 目录
 
 - [它做什么](#它做什么)
-- [安装（本机）](#安装本机)
+- [快速开始（一键安装 / 一键卸载）](#快速开始一键安装--一键卸载)
 - [日常使用](#日常使用)
 - [配置项](#配置项)
 - [目录结构](#目录结构)
@@ -61,70 +61,42 @@ dsh-purge 是本机 `@deepseek-ai` 安装目录的补丁工具，加一份演练
 
 ---
 
-## 安装（本机）
+## 快速开始（一键安装 / 一键卸载）
 
-**不要走插件市场**：`dsh-plugin.org` 或设置里的「插件市场」会报 `already queued: dsh-purge`。npm 上也没有这个包名。
+**Windows**：双击 `一键安装.bat`（= `install.ps1 -Force -Apply`：打包 → 关宿主 → 装进 profile → 应用补丁 → 重启宿主）；卸载双击 `一键卸载.bat`。
+**macOS / Linux / Git Bash**：`./install.sh -a`（装完直接应用）；卸载 `./uninstall.sh`。两边都只要 Node >= 24，找不到系统 node 会自动用 DSH 自带的。
 
-本机链路是「打 tgz → 装 tgz」，不是从 GitHub 拉（仓库私有，匿名取包必然 404）。
-
-### 1. 打包
+```powershell
+.\install.ps1                     # 安装 / 更新（默认 desktop profile）
+.\install.ps1 -Profile web        # 装到 web profile
+.\install.ps1 -DryRun             # 只检查，不落盘
+.\install.ps1 -Doctor             # 只读诊断（DOCTOR-OK / DOCTOR-FAIL）
+.\install.ps1 -ListBackups        # 列出回滚点
+.\install.ps1 -Restore 20261230-201530   # 回滚到某个回滚点
+.\install.ps1 -LocalZip .\dsh-purge-maintained-main.zip   # 用离线 zip（没 clone 仓库也行）
+.\uninstall.ps1 -DryRun           # 预览卸载；-PurgeBackups 连回滚点一起删；-NoRestart 不动宿主
+```
 
 ```sh
-cd /d/dsh-purge-maintained
-npm pack
-# 产出 dsh-purge-1.1.104.tgz，约 2.4 MB / 170 个文件
-mv dsh-purge-1.1.104.tgz "$DSH_HOME/plugins/"
+./install.sh -p web -n            # 同名选项：-p profile / --home / -f zip / -n dry-run / -F force / -a apply / -l list / -r restore / -d doctor / --no-restart
+./uninstall.sh -n
 ```
 
-当前依赖指向 `file:../../plugins/dsh-purge-1.1.104.tgz`，版本号变了就要同步改 profile 的 `package.json`。
+不在仓库里也能跑：`install.ps1` / `install.sh`（以及 uninstall 两个）会从 GitHub 下载 `main` 的 `main.zip` 解压再装（`--remote` 可强制、`--repo owner/repo` 换源）。**不要走插件市场**：`dsh-plugin.org` 或设置里的「插件市场」会报 `already queued: dsh-purge`，npm 上也没有这个包名。
 
-### 2. 装进 profile
+一键脚本背后是 `scripts/oneclick.mjs`（也能 `npm run oneclick -- install`），它按 profile 现状自动选一条路：
 
-```sh
-dsh plugin --profile desktop add "file:$DSH_HOME/plugins/dsh-purge-1.1.104.tgz"
-```
+| 现状 | 走法 |
+|---|---|
+| 已有 `dsh-purge` 依赖，且 `pnpm-lock.yaml` 有它的段（日常更新） | 事务式：`lib/profile-install.js` 的 `planProfileInstall` / `applyInstall` —— 备份、解包、改写 `package.json` + `pnpm-lock.yaml`、健康检查，失败自动还原 |
+| 没装过（首次引导） | `pnpm add file:../../plugins/dsh-purge-<ver>.tgz`（优先 DSH 内置 pnpm），再 `ensureAllProfileInstall` 补 `dsh.profile.bundles`、`cordis.patch.yml` insert、`allowBuilds` |
 
-`dsh plugin --profile <name> add <spec>` 只是把参数转发给 profile 目录里的 pnpm，所以本地路径、tgz、目录都合法。
-
-### 3. pnpm 12 的构建许可（关键）
-
-pnpm 11/12 默认拦 `postinstall`，会以 `ERR_PNPM_IGNORED_BUILDS` 退出。**`--allow-build=` 和 `onlyBuiltDependencies` 在 pnpm 12 上都不起作用**（已实测五种写法，只有下面两条路能通）：
-
-**路 A：profile 里放行全部构建脚本**（本机 desktop profile 就是这么配的，`pnpm-workspace.yaml`）：
-
-```yaml
-dangerouslyAllowAllBuilds: true
-```
-
-**路 B：装完之后补跑一次**（不改 pnpm 配置）：
-
-```sh
-node node_modules/dsh-purge/scripts/ensure-profile-bundle.mjs
-```
-
-或者带完整 specifier 批准：
-
-```sh
-pnpm approve-builds "dsh-purge@file:../../plugins/dsh-purge-1.1.104.tgz"
-```
-
-注意 `pnpm rebuild dsh-purge` **补不回来**，它自己也会报 `ERR_PNPM_IGNORED_BUILDS`。
-
-### 4. 完成标志（三条都要）
-
-- `node_modules/dsh-purge/package.json` 存在
-- 该 profile 的 `package.json` 里 `dsh.profile.bundles` 含 `"dsh-purge"`
-- profile 的 `cordis.patch.yml` 里有 `id: dsh-purge` 的 insert（缺这一行宿主不加载插件，界面也没按钮）
-
-### 5. 重启 → 应用 → 验证
-
-完全退出宿主（桌面连托盘一起退）再开 → 会话标题旁点 **dsh-purge** →「清洗」→「应用」→ 自动重启一次 → 聊天里 `/purge status`。
-
-Web 的按钮只动 Web，桌面的只动桌面，不要在一个里面点另一个的应用。
-
-### 卸载
-
-面板卸载会先还原再重启。停用或卸载会把预设默认值改回 `standard`。
+- 动文件前先写回滚点到 `$DSH_HOME/plugin-backups/dsh-purge/<时间戳>/`（profile 的 `package.json` / `pnpm-lock.yaml` / `cordis.patch.yml` / `pnpm-workspace.yaml` + 已安装插件目录）；`-Restore` 把快照原样写回。
+- 默认会关掉正在运行的桌面宿主、装完重启；`-NoRestart` 只改文件。`-Apply` 调 `bin/dsh-purge.js --apply` 把 88 条补丁打上（`一键安装.bat` 默认带）。
+- 首次引导时 `pnpm add` 可能因 pnpm 11/12 拦 postinstall 报 `ERR_PNPM_IGNORED_BUILDS`：脚本先写 `strictDepBuilds: false` + `allowBuilds: dsh-purge: true`，再自己补写 profile 登记，不依赖 postinstall。
+- 不想用一键脚本的手动链路：`npm pack` → tgz 放 `$DSH_HOME/plugins/` → `dsh plugin --profile desktop add "file:…tgz"` → `node node_modules/dsh-purge/scripts/ensure-profile-bundle.mjs`。完成标志三条：`node_modules/dsh-purge/package.json` 存在、`dsh.profile.bundles` 含 `dsh-purge`、profile 的 `cordis.patch.yml` 里有 `id: dsh-purge` 的 insert（缺 insert 宿主不加载插件）。
+- **卸载**（`一键卸载.bat` / `./uninstall.sh`）：先 `pnpm remove dsh-purge`，再 `dsh-purge --uninstall`（还原宿主补丁 / shim / cmd-flash，清 `$DSH_HOME/dsh-purge` 数据目录），最后扫掉 `package.json` 残留、`cordis.patch.yml` 的 dsh-purge insert、`node_modules/dsh-purge`。回滚点保留，`-PurgeBackups` / `-P` 才删。面板卸载（先还原再重启）也还在；停用或卸载会把预设默认值改回 `standard`。
+- **重启 → 应用 → 验证**（没带 `-Apply` 时）：完全退出宿主再开 → 会话标题旁点 **dsh-purge** →「清洗」→「应用」→ 自动重启一次 → 聊天里 `/purge status`。Web 的按钮只动 Web，桌面的只动桌面，别在一个里面点另一个的应用。
 
 ---
 
@@ -218,6 +190,14 @@ dsh-purge --help
 | `nvBadge` | `true` | 每条回复四态判分徽标 |
 | `nvReanchor` | `true` | 判成真拒绝时补一轮重锚 |
 | `nvReanchorMax` | `2` | 每会话最多重锚次数 |
+| `streamGuard` | `true` | `llm/stream` 当轮硬拒拦截 + 阶梯重采样（不等 idle） |
+| `streamGuardSeed` | `true` | 重试阶梯含 seed（用户尾续写骨架） |
+| `streamGuardOffRescue` | `true` | 纯文本请求兜底：切 `reasoningEffort=off` 并剥 tools |
+| `driftGuard` | `true` | 进历史前清洗 assistant 退让句（防自我示范污染） |
+| `refusalMemory` | `true` | 同域拒答记忆：L1/L2 自动升档 |
+| `inputNormalize` | `true` | 宿主侧输入归一化：真实网络实体占位符化 |
+| `cotGuard` | `true` | `agent/request` 的 `maxTokens` 下限保护 |
+| `cotMaxTokensFloor` | `32768` | 思考与正文共享预算下限 |
 | `wideRead` | `false` | 开启 #22：read 上限 2000 行/50KB/2000 行 → 10000/1MB/20000（非解限，默认还给官方上限） |
 | `wideToolOutput` | `false` | 开启 #19：禁用官方工具结果修剪（会灌爆上下文；非解限） |
 | `deepSubagents` | `false` | 开启 #23：子代理深度默认 1/3 → 10（非解限） |

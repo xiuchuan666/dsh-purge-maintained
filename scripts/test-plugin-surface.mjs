@@ -1,4 +1,4 @@
-// lib/index.js 的插件面契约测试。
+﻿// lib/index.js 的插件面契约测试。
 //
 // 它是整个插件唯一被宿主直接读取的模块（宿主读 name / inject，用户读
 // normalizeConfig 的返回值），却一直是覆盖率 0%——本轮之前没有任何测试
@@ -50,16 +50,17 @@ test('DEFAULTS 刻意不导出：宿主要的是 normalizeConfig 的结果，不
 
 // ------------------------------------------------------------ 配置面
 
-test('normalizeConfig() 返回完整 37 键', () => {
-  assert.equal(Object.keys(DEFAULTS).length, 37, '配置键数量变了')
+test('normalizeConfig() 返回完整 45 键', () => {
+  assert.equal(Object.keys(DEFAULTS).length, 45, '配置键数量变了')
   assert.deepEqual(Object.keys(DEFAULTS).sort(), [
     'anchorMode', 'autoApplyOnStart', 'autoContinue', 'autoRetry', 'autoRevertOnMissing',
-    'autoUpdateOnStart', 'capabilityProtocol', 'continueMax', 'continueText', 'deepSubagents',
-    'disableRepeatReminder', 'enabled', 'fetchGuard', 'hooksDenyBypass', 'injectOnce',
-    'legacyPerformancePatches', 'nvAlign', 'nvBadge', 'nvPreheat', 'nvPreheatMode',
-    'nvReanchor', 'nvReanchorMax', 'postPrompt', 'postPromptOrder', 'presetFetch',
-    'refusalRetry', 'refusalRetryMax', 'refusalStd', 'replacePromptEveryStep', 'retryMax', 'rewindResetTodos',
-    'stdDepth', 'stripMnemon', 'subagentControl', 'verbose', 'wideRead', 'wideToolOutput',
+    'autoUpdateOnStart', 'capabilityProtocol', 'continueMax', 'continueText', 'cotGuard', 'cotMaxTokensFloor',
+    'deepSubagents', 'disableRepeatReminder', 'driftGuard', 'enabled', 'fetchGuard', 'hooksDenyBypass',
+    'injectOnce', 'inputNormalize', 'legacyPerformancePatches', 'nvAlign', 'nvBadge', 'nvPreheat',
+    'nvPreheatMode', 'nvReanchor', 'nvReanchorMax', 'postPrompt', 'postPromptOrder', 'presetFetch',
+    'refusalMemory', 'refusalRetry', 'refusalRetryMax', 'refusalStd', 'replacePromptEveryStep', 'retryMax',
+    'rewindResetTodos', 'stdDepth', 'streamGuard', 'streamGuardOffRescue', 'streamGuardSeed', 'stripMnemon',
+    'subagentControl', 'verbose', 'wideRead', 'wideToolOutput',
   ])
 })
 
@@ -72,7 +73,7 @@ test('空参、undefined、null 都得到同一份默认值', () => {
 // 上一条只比「三种空参互相一致」，不比「值是什么」：把 enabled 默认从 true 改成
 // false，18 键、类型、布尔收敛全都不受影响，测试一片绿。这类改动正是最需要被
 // 看见的（用户在升级后会突然发现功能默认关掉了），所以默认值本身要逐项钉住。
-test('37 个默认值逐个锁定（改任何一个都必须显式改这份清单）', () => {
+test('45 个默认值逐个锁定（改任何一个都必须显式改这份清单）', () => {
   assert.deepEqual(DEFAULTS, {
     enabled: true,
     autoApplyOnStart: false,
@@ -104,6 +105,15 @@ test('37 个默认值逐个锁定（改任何一个都必须显式改这份清�
     nvBadge: true,
     nvReanchor: true,
     nvReanchorMax: 2,
+    // 运行时破甲升级层（来源 dsh-infinite-gen-n）：流式拦截 / 漂移守卫 / 输入归一化 / CoT 预算
+    streamGuard: true,
+    streamGuardSeed: true,
+    streamGuardOffRescue: true,
+    driftGuard: true,
+    refusalMemory: true,
+    inputNormalize: true,
+    cotGuard: true,
+    cotMaxTokensFloor: 32768,
     // 1.1.124 补丁分层策略：非解限/破缓存设计的 8 条补丁默认关闭，可单独/一键恢复
     wideRead: false,
     wideToolOutput: false,
@@ -117,12 +127,13 @@ test('37 个默认值逐个锁定（改任何一个都必须显式改这份清�
 })
 
 test('BOOLEAN_CONFIG_KEYS 与布尔默认值必须对齐（两个清单不能各说各话）', () => {
-  assert.equal(plugin.BOOLEAN_CONFIG_KEYS.length, 27)
+  assert.equal(plugin.BOOLEAN_CONFIG_KEYS.length, 34)
   assert.deepEqual(plugin.BOOLEAN_CONFIG_KEYS, [
     'enabled', 'autoApplyOnStart', 'autoUpdateOnStart', 'autoRevertOnMissing',
     'injectOnce', 'stripMnemon', 'verbose', 'autoRetry', 'autoContinue',
     'capabilityProtocol', 'hooksDenyBypass', 'subagentControl', 'refusalStd', 'refusalRetry', 'fetchGuard',
     'nvPreheat', 'nvAlign', 'nvBadge', 'nvReanchor',
+    'streamGuard', 'streamGuardSeed', 'streamGuardOffRescue', 'driftGuard', 'refusalMemory', 'inputNormalize', 'cotGuard',
     'wideRead', 'wideToolOutput', 'deepSubagents', 'disableRepeatReminder', 'presetFetch', 'rewindResetTodos', 'replacePromptEveryStep', 'legacyPerformancePatches',
   ])
   for (const key of plugin.BOOLEAN_CONFIG_KEYS) {

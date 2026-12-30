@@ -1,4 +1,4 @@
-// lib/index.js 的 apply() 主体分支：boot 测试只证明"装得上"，这条测"装的时候
+﻿// lib/index.js 的 apply() 主体分支：boot 测试只证明"装得上"，这条测"装的时候
 // 每个 if 走哪边"。剩下的未覆盖行全是这一类：停用路径、hung-disabled 清理、
 // ctx 已经 disposed 的三种早退、桌面面的 office/runtime 异步自愈、路由包装层的跳闸。
 //
@@ -331,15 +331,16 @@ test('apply：watchWebTreeReady 的非 thenable 分支与失败回调都必须�
   )
 })
 
-test('apply：ctx.effect 的登记处一共 15 处（删掉任何一处都会掉到 14）', () => {
+test('apply：ctx.effect 的登记处一共 16 处（删掉任何一处都会掉到 15）', () => {
   // settleTimer 的回收器、watchContextLife 的生命期钩子、continue-retry / refusal-retry 的清理
+  // 以及 运行时破甲升级层（stream/drift/normalize/cot 四件套）的清理，
   // 都是「登记一次、没有别的等价路径」的；少一处就等于泄漏一个定时器或闭包。
   homeDir('effect-count')
   const ctx = fakeCtx()
   plugin.apply(ctx, {})
   const before = ctx.effects.length
   runEffects(ctx)
-  assert.equal(before, 15, `apply() + applyHostHooks() 一共登记 15 个 effect，实际 ${before}`)
+  assert.equal(before, 16, `apply() + applyHostHooks() 一共登记 16 个 effect，实际 ${before}`)
 })
 
 // ------------------------------------------------------------ 路由包装层
