@@ -22,7 +22,7 @@ export const AREAS = Object.freeze([
   {
     id: 'patches',
     title: '补丁注册表 / 契约 / 策略 / 幂等 / 重放 / 预演',
-    match: /^test-(patch-.*|all-hosts|behavior-lib|new-patch|reapply-.*|subagent-route-patch|verify-target-lib|sandbox-apply|host-preview|host-clean-floor)\.mjs$/,
+    match: /^test-(patch-.*|all-hosts|behavior-lib|new-patch|reapply-.*|subagent-route-patch|verify-target-lib|sandbox-apply|host-preview|host-clean-floor|sealed-.*)\.mjs$/,
   },
   {
     id: 'prompt',

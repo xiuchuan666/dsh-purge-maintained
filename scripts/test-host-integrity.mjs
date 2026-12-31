@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { inspectHost, missingFromUnpacked, findRequireBuiltin, hostLayout } from "../lib/host-integrity.js";
+import { inspectHost, inspectAppDir, missingFromUnpacked, findRequireBuiltin, hostLayout } from "../lib/host-integrity.js";
 
 function fixture({ native = true, unpackedFile = true, appHasFile = true } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "dshpurge-host-"));
@@ -82,6 +82,17 @@ test("inspectHost：app 与 app.asar 都不存在才 FAIL，不抛", () => {
     const r = inspectHost(f.resources);
     assert.equal(r.ok, false);
     assert.match(r.problems[0], /app 目录不存在/);
+  } finally { fs.rmSync(f.root, { recursive: true, force: true }); }
+});
+
+test("inspectAppDir：app 树缺失时不误报 asarPresent=false（密封安装的归档仍在）", () => {
+  const f = fixture();
+  try {
+    fs.rmSync(path.join(f.resources, "app"), { recursive: true, force: true });
+    const r = inspectAppDir(path.join(f.resources, "app"), f.resources);
+    assert.equal(r.ok, false);
+    assert.equal(r.asarPresent, true, "app.asar 还在，asarPresent 必须为 true");
+    assert.deepEqual(r.problems, ["app 目录不存在"]);
   } finally { fs.rmSync(f.root, { recursive: true, force: true }); }
 });
 

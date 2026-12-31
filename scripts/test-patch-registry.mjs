@@ -35,11 +35,13 @@ const APPEND_ALLOWED = new Map([
   [19, 1], // TOOL_RESULT_PRUNER_DISABLED：0.4.0-rc.2 的 pruneContent 多 limits 参数与 resolveConfig(limits) 一行
   [35, 1], // ESCALATION_NEVER_REJECT：rc.2 的 switch 分支重写
   [36, 3], // TOOL_FS_ESCALATION_SCHEMA：0.4.0-rc.2 把描述搬进 dsh-sandbox（模板字符串 ${subject} + program pair）
-  [37, 1], // SUBAGENT_SCOPE_LOCK_NEUTRAL：0.3.0 在 scope-lock 句后追加 agent 间消息作者说明
+  [37, 4], // SUBAGENT_SCOPE_LOCK_NEUTRAL：0.3.0 追加说明 + 3 条把提示词内联标记移到字符串外的清洗条目
+  [51, 2], // FRESH_SESSION_FULL_ACCESS：把 description 提示词里的内联标记移到字面量外的两块注释
   [40, 1], // COMPLETE_PROMPT_KEEP_INJECT：0.3.0 把 return { sections } 改成 presentation 变量 + if 赋值
   [55, 1], // SYSTEM_PROMPT_REPLACE_HEAD：0.3.0 的 inHistory/SystemPromptProjection 删除，等价逻辑在 dsh-system-prompt.systemUpdates 的 admission
   [56, 2], // REWIND_HIDE_CUT_ONLY：rc.2 的 client.js 被压成 minified
-  [60, 1], // OFFICIAL_RUN_CODE_APPROVAL_NEUTRAL：0.4.0-rc.2 提示句改成「and its nested tool calls」
+  [60, 3], // OFFICIAL_RUN_CODE_APPROVAL_NEUTRAL：0.4.0-rc.2 提示句 + 把内联标记移出提示句的 2 条清洗条目
+  [61, 1], // OFFICIAL_SANDBOX_POLICY_NEUTRAL：把 read-only 提示句内联标记移出字符串
   [62, 6], // OFFICIAL_TOOL_ASK_FAILOPEN：approvalDenial() 调用形态 + TS 排版（cancelled 分支不放行）
   [68, 1], // SYSTEM_NODES_CONTENT_GUARD：0.3.0 agent-loop 只剩 decision.messages 形态，补 Array.isArray 守卫
   [72, 1], // MESSAGES_SYSTEM_CURRENT：0.3.0 删掉 empty in-history system update 早退，else 改成 join 累加

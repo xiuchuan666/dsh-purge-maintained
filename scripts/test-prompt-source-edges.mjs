@@ -294,7 +294,7 @@ test("源码形状：四层顺序、熔断阈值、重入保护、以及「永�
   // 重入保护必须在熔断之前：同一轮里再进来只回内存钉子，绝不再走磁盘
   assert.ok(at('if (hungDepth > 0) return norm(core.hungOperatorPrompt());') < at('if (hungSlowAt &&'));
   assert.ok(at('globalThis.__dshPurgeHungPrompt = fn;') > at('tier: "empty"'));
-  assert.ok(at('return core.ensureHostClean();') > 0);
+  assert.ok(at('return core.ensureHostClean(config);') > 0);
 });
 
 // —— 放在最后：慢调用会置 hungSlowAt，之后 30 秒内「钉子非空」的调用都会被熔断短路 ——

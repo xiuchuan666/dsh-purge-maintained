@@ -188,6 +188,22 @@ test("ensureHostClean：一切就绪时打补丁、补 shim，回 ok 并把宿�
   );
 });
 
+test("ensureHostClean：按配置选补丁，检测与重打用同一子集", async () => {
+  const d = deps({
+    ALL_PATCHES: ["p-a", "p-b"],
+    selectPatches: (list, cfg) => list.filter((p) => (cfg.onlyB ? p === "p-b" : true)),
+    patchStatus: async (base, patches) => {
+      d.calls.push(["patchStatus", base, patches]);
+      return d.state.status ? d.state.status(base) : {};
+    },
+  });
+  d.state.status = () => (only(d, "applyPatchesAllHosts").length ? {} : { 7: "pending" });
+  const r = await d.api.ensureHostClean({ onlyB: true });
+  assert.equal(r.ok, true);
+  assert.deepEqual(only(d, "applyPatchesAllHosts")[0][1], ["p-b"]);
+  for (const call of only(d, "patchStatus")) assert.deepEqual(call[2], ["p-b"]);
+});
+
 test("ensureHostClean：本来就干净时一次补丁都不打", async () => {
   const d = deps();
   const r = await d.api.ensureHostClean();

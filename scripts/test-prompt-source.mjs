@@ -419,8 +419,8 @@ test("rejectIfNeedPrompt：needPrompt 分支的形状与文案（源码内联，
 
 // ---------- ensureRestartReady ----------
 
-test("ensureRestartReady：直接转调 core.ensureHostClean()", () => {
-  assert.match(SRC, /export async function ensureRestartReady\(\) \{\s*\n\s*return core\.ensureHostClean\(\);/);
+test("ensureRestartReady：把插件配置转交给 core.ensureHostClean(config)", () => {
+  assert.match(SRC, /export async function ensureRestartReady\(config\) \{\s*\n\s*return core\.ensureHostClean\(config\);/);
 });
 
 // ---------- purgeLog ----------

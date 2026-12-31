@@ -565,6 +565,21 @@ test('/revert 回滚出错时进度标 incomplete', async () => {
   await run('dsh-purge: revert', makeRequest({ method: 'POST' }), deps)
   assert.equal(getApplyProgress().error, 'incomplete')
 })
+test('/revert 还原了密封归档时回传 sealed_restored', async () => {
+  const deps = baseDeps()
+  deps.restoreSealed = (base) => ({ restored: base === '/ai/base' })
+  const res = await run('dsh-purge: revert', makeRequest({ method: 'POST' }), deps)
+  assert.equal(jsonOf(res).sealed_restored, true)
+  assert.equal(jsonOf(res).errors, 0)
+})
+test('/revert 还原密封归档抛错时计入 errors 并标记 incomplete', async () => {
+  const deps = baseDeps()
+  deps.restoreSealed = () => { throw new Error('asar busy') }
+  const res = await run('dsh-purge: revert', makeRequest({ method: 'POST' }), deps)
+  assert.equal(jsonOf(res).sealed_error, 'asar busy')
+  assert.equal(jsonOf(res).errors, 1)
+  assert.equal(getApplyProgress().error, 'incomplete')
+})
 /* ------------------------------------------------------------ /uninstall */
 test('/uninstall 成功时回 200 并排清理重启', async () => {
   const deps = baseDeps()

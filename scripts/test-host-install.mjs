@@ -74,6 +74,19 @@ test("installPlan：目录齐了才给出八步，exe 默认为安装目录同�
   assert.ok(fs.existsSync(plan.exe));
 });
 
+test("installPlan：密封 asar 宿主（无 resources/app）也能通过预检", () => {
+  const root = tmp();
+  const resources = path.join(root, "resources");
+  const tree = path.join(root, "tree");
+  fs.mkdirSync(resources, { recursive: true });
+  fs.writeFileSync(path.join(resources, "app.asar"), "asar");
+  fs.mkdirSync(tree, { recursive: true });
+  fs.writeFileSync(path.join(root, "DeepSeek Harness.exe"), "");
+  const plan = installPlan({ resources, tree });
+  assert.equal(plan.ok, true, plan.errors.join(";"));
+  assert.equal(plan.steps.length, 8);
+});
+
 test("treeBytes 递归累加文件字节", () => {
   const dir = tmp();
   fs.mkdirSync(path.join(dir, "d"), { recursive: true });
