@@ -108,6 +108,14 @@
       "brh": 1911,
       "brf": 2230
     },
+    "lib/cot-guard.js": {
+      "lh": 69,
+      "lf": 73,
+      "fnh": 4,
+      "fnf": 6,
+      "brh": 13,
+      "brf": 25
+    },
     "lib/desktop.js": {
       "lh": 1855,
       "lf": 2274,
@@ -115,6 +123,14 @@
       "fnf": 117,
       "brh": 509,
       "brf": 642
+    },
+    "lib/drift-guard.js": {
+      "lh": 316,
+      "lf": 323,
+      "fnh": 22,
+      "fnf": 24,
+      "brh": 95,
+      "brf": 120
     },
     "lib/drill-grant.js": {
       "lh": 50,
@@ -284,6 +300,14 @@
       "brh": 129,
       "brf": 161
     },
+    "lib/input-normalize.js": {
+      "lh": 138,
+      "lf": 142,
+      "fnh": 9,
+      "fnf": 11,
+      "brh": 40,
+      "brf": 61
+    },
     "lib/live-cache.js": {
       "lh": 84,
       "lf": 84,
@@ -291,6 +315,14 @@
       "fnf": 5,
       "brh": 35,
       "brf": 36
+    },
+    "lib/message-source.js": {
+      "lh": 50,
+      "lf": 50,
+      "fnh": 6,
+      "fnf": 6,
+      "brh": 23,
+      "brf": 27
     },
     "lib/model-profile.js": {
       "lh": 84,
@@ -827,6 +859,14 @@
       "fnf": 15,
       "brh": 61,
       "brf": 84
+    },
+    "lib/stream-guard.js": {
+      "lh": 550,
+      "lf": 601,
+      "fnh": 35,
+      "fnf": 42,
+      "brh": 190,
+      "brf": 288
     },
     "lib/subagent-control.js": {
       "lh": 67,

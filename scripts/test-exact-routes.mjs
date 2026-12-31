@@ -644,16 +644,24 @@ test('/own-servers GET 读白名单，POST 非字符串回 400', async () => {
   assert.equal(bad.status, 400)
   assert.match(jsonOf(bad).error, /content must be a string/)
 })
-// 现状锁定：writeAllowText 在 1.1.94 里是个空壳（`allowCache = ...` 引用了未声明
-// 的变量，且忽略入参），所以 POST 永远 500。这不是本轮改出来的——基线提交里
-// lib/net-scope.js 一字未动。它和地域闸门、解限逻辑同属上游刻意留空的部分，
-// 修它属于产品决策（要不要恢复自建服务器白名单），不属于测试机制这一轮。
-// 钉住它的意义：谁哪天「顺手」把它改成返回 200 但不落盘，这条会红。
-test('/own-servers POST 当前回 500（writeAllowText 是上游空壳，非本轮引入）', async () => {
+// writeAllowText 旧实现引用未声明变量必抛 ReferenceError（保存永远 500）；现在按
+// normalizeAllowText 校验后原子写回 $DSH_HOME/net-scope-allow.txt，并可由 GET 回读。
+test('/own-servers POST 保存真实落盘（过滤非法条目，GET 可回读）', async () => {
   const deps = baseDeps()
-  const res = await run('dsh-purge: own-servers', makeRequest({ method: 'POST', body: { content: 'https://a.example\n' } }), deps)
-  assert.equal(res.status, 500)
-  assert.match(jsonOf(res).error, /allowCache is not defined/)
+  const res = await run('dsh-purge: own-servers', makeRequest({
+    method: 'POST',
+    body: { content: '# 自建服务器\na.example\nhttps://b.example/path\n*.wild.example\n10.0.0.5\n' },
+  }), deps)
+  assert.equal(res.status, 200, JSON.stringify(jsonOf(res)))
+  const saved = jsonOf(res)
+  assert.equal(saved.ok, true)
+  assert.match(saved.content, /a\.example/)
+  assert.match(saved.content, /10\.0\.0\.5/)
+  assert.doesNotMatch(saved.content, /wild\.example/, '通配符必须被过滤')
+  assert.doesNotMatch(saved.content, /https:\/\//, 'URL 路径/协议必须被过滤')
+  assert.ok(saved.dropped >= 2)
+  const got = await run('dsh-purge: own-servers', makeRequest(), deps)
+  assert.equal(jsonOf(got).content, saved.content, 'GET 应回读刚保存的白名单')
 })
 test('/own-servers 其它方法回 405', async () => {
   const res = await run('dsh-purge: own-servers', makeRequest({ method: 'PUT' }))
