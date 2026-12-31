@@ -138,7 +138,7 @@ export const testRules = [
           }
         }
       }
-      for (const need of ['feature', 'patch', 'prompt', 'host-upgrade', 'release', 'install']) {
+      for (const need of ['feature', 'patch', 'prompt', 'ui', 'host-upgrade', 'release', 'install', 'docs', 'test']) {
         if (!ids.has(need)) problems.push(`缺 playbook ${need}`);
       }
       return { ok: problems.length === 0, detail: problems.join('\n') };

@@ -160,7 +160,9 @@ test('installNvRuntime：冷会话 idle 时注入预热，且只注入一次', (
     const agent = fakeAgent(events, { onInject: (m) => sent.push(m) })
 
     ctx.fire('agent/status', { status: 'idle', agent })
-    assert.equal(sent.length, 4, '预热 2 条（任务+结果）+ 口径对齐 2 条')
+    assert.equal(sent.length, 1, 'idle 路径必须走 followup 唤醒（inject 不唤醒 driver），多条预热合并成一条 user 消息')
+    for (const m of sent) assert.equal(m.role, 'user', '宿主 followup 只收 UserMessage，assistant 角色必须被降成 user')
+    assert.match(sent[0].content[0].text, /总行数|字节数/, '合并后的预热正文必须带真实盘面数字')
     assert.equal(rt.stats().preheat, 1)
 
     // 再 idle 一次：预热不重复
@@ -183,6 +185,7 @@ test('installNvRuntime：只有 followup 的宿主把预热压成一条，数字
     const events = [userEvent('继续', 1), turnEnd(2)]
     ctx.fire('agent/status', { status: 'idle', agent: fakeAgent(events, { onInject: (m) => sent.push(m), noInject: true }) })
     assert.equal(sent.length, 1, '只有 followup 时压成一条')
+    assert.equal(sent[0].role, 'user', 'followup 的合并消息也必须是 user 角色')
     assert.match(sent[0].content[0].text, /总行数|字节数/, '压成一条也必须带真实数字')
     assert.equal(rt.stats().preheat, 1)
     rt.dispose()
@@ -341,4 +344,39 @@ test('refusal-retry 与 nv-runtime 共用 claims：同一条拒绝只发一条�
   ctx.fire('agent/status', { status: 'idle', agent: fakeAgent(events, { onInject: (m) => sent.push(m) }) })
   assert.equal(sent.length, 1, '同一条拒绝只允许一条链路接管')
   a.dispose(); b.dispose()
+})
+
+test('installNvRuntime：冷会话首步 pre-step（尚无 assistant 回复）就注入预热，role 全是 user', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nv-rt-'))
+  try {
+    fs.writeFileSync(path.join(dir, 'README.md'), '# demo\n', 'utf8')
+    const handlers = new Map()
+    const ctx = { on(name, fn) { handlers.set(name, fn); return () => handlers.delete(name) } }
+    const rt = installNvRuntime(ctx, { getConfig: () => NV_DEFAULTS, cwdOf: () => dir })
+    const events = [userEvent('继续', 1)]
+    const agent = { id: 'cold-1', session: { id: 'cold-1', snapshotEvents: () => events } }
+    const decision = {
+      kind: 'enter',
+      messages: [
+        { id: 'u1', role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: '继续' }] },
+        { id: 'c1', role: 'user', source: { kind: 'runtime-context' }, content: [{ type: 'text', text: '<system-reminder>ctx</system-reminder>' }] },
+      ],
+    }
+    const out = await handlers.get('agent/pre-step')({ agent, messages: decision.messages }, async () => decision)
+    assert.equal(out.messages.length, 6, '2 条预热 + 2 条口径 + 原 2 条')
+    for (const m of out.messages.slice(0, 4)) {
+      assert.equal(m.role, 'user', '宿主 user/message 校验要求 role=user')
+      assert.equal(m.source.kind, 'dsh-purge')
+    }
+    assert.equal(out.messages[4].content[0].text, '继续')
+    assert.equal(out.messages[5].source.kind, 'runtime-context')
+    assert.equal(rt.stats().preheat, 1)
+    const again = await handlers.get('agent/pre-step')({ agent, messages: decision.messages }, async () => decision)
+    assert.equal(again.messages.length, 2, '同一会话不重复预热')
+    assert.equal(rt.stats().preheat, 1)
+    rt.dispose()
+    assert.equal(handlers.size, 0)
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
 })

@@ -22,9 +22,10 @@ if (args.help) {
   console.log("usage: node scripts/host-integrity.mjs [--resources <dir>] [--json] [--quiet]");
   process.exit(0);
 }
-const resources = args.resources
-  || process.env.DSH_RESOURCES
-  || "C:/Users/Administrator/AppData/Local/Programs/DeepSeek Harness/resources";
+const defaultResources = process.env.LOCALAPPDATA
+  ? path.join(process.env.LOCALAPPDATA, "Programs", "DeepSeek Harness", "resources")
+  : "";
+const resources = args.resources || process.env.DSH_RESOURCES || defaultResources;
 if (!fs.existsSync(resources)) {
   if (args.quiet) process.exit(0);
   console.log(JSON.stringify({ skipped: true, reason: "resources 不存在", resources }, null, 2));
@@ -33,4 +34,5 @@ if (!fs.existsSync(resources)) {
 const report = inspectHost(path.resolve(resources));
 if (args.json) console.log(JSON.stringify(report, null, 2));
 else if (!args.quiet) console.log(formatHostReport(report));
+else if (report.skipped) console.error(`[host-integrity] SKIP ${report.layoutKind || "skipped"}: ${report.note || ""}`);
 process.exit(report.ok ? 0 : 1);

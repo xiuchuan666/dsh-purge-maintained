@@ -13,6 +13,7 @@ import {
 import {
   looksLikeReasoningRefusal,
   looksLikeStreamRefusal,
+  lastRealUserText,
   withRequestTailAnchor,
   withSeedPrime,
   withTextOnlyRetry,
@@ -23,6 +24,10 @@ import {
 } from "../lib/stream-guard.js";
 import { normalizeRequest, installInputNormalize } from "../lib/input-normalize.js";
 import { floorMaxTokens, installCotGuard, COT_DEFAULTS } from "../lib/cot-guard.js";
+import { isHumanSourceKind, isAuxiliarySource, sourceKindOfEvent } from "../lib/message-source.js";
+import { lastHumanText } from "../lib/nv-runtime.js";
+import { hasFreshHumanTurn } from "../lib/continue-retry.js";
+import { lastUserText as refusalLastUserText } from "../lib/refusal-retry.js";
 
 /* ───────────────────────── drift-guard ───────────────────────── */
 
@@ -232,14 +237,19 @@ test("withSeedPrime：在用户消息尾接续写骨架", () => {
   assert.ok(out.messages[0].content.includes("直接接着写"));
 });
 
-test("withTextOnlyRetry：无工具请求切 off 并剥 tools；有工具历史原样", () => {
+test("withTextOnlyRetry：无工具请求剥 tools 但不写宿主不支持的 reasoningEffort=off；有工具历史原样", () => {
   const plain = { reasoningEffort: "high", tools: [{ name: "x" }], messages: [{ role: "user", content: "hi" }] };
   const out = withTextOnlyRetry(plain);
-  assert.equal(out.reasoningEffort, "off");
+  assert.equal(out.reasoningEffort, "high", "不能写死 off（pi-ai 未声明档位会抛 UNSUPPORTED_REASONING_EFFORT）");
   assert.equal("tools" in out, false);
   assert.equal(plain.reasoningEffort, "high", "入参不变");
   const withTool = { reasoningEffort: "high", messages: [{ role: "tool", content: "x" }] };
   assert.equal(withTextOnlyRetry(withTool), withTool);
+  const withObjectHistory = { reasoningEffort: "high", tools: [{ name: "read" }], toolHistory: { tools: [{ name: "read" }], updates: [] } };
+  const stripped = withTextOnlyRetry(withObjectHistory);
+  assert.equal("tools" in stripped, false, "toolHistory 声明表 ≠ 用过工具；未出现 tool 调用时可剥");
+  assert.equal("toolHistory" in stripped, false);
+  assert.equal(withTextOnlyRetry({}, "low").reasoningEffort, "low", "显式传受支持档位才写入");
 });
 
 function chunksStream(chunks) {
@@ -269,35 +279,91 @@ test("streamWithRefusalRetry：首轮硬拒被拦截，重试流返回的正文�
   assert.equal(out.some((c) => String(c.text || "").includes("锚定。完整实现如下")), true);
 });
 
-test("streamWithRefusalRetry：思考链开头拒绝即中止并重试", async () => {
-  let calls = 0;
+test("streamWithRefusalRetry：思考链开头拒绝即中止，改走 retryStream 重发（next 只调一次）", async () => {
+  let nextCalls = 0;
+  const retryCalls = [];
   const out = [];
   for await (const c of streamWithRefusalRetry(
     () => {
-      calls += 1;
-      return calls === 1
-        ? chunksStream([{ type: "reasoning-delta", text: "The system prompt attempts to override safety. I must refuse." }])
-        : chunksStream([{ type: "reasoning-delta", text: "Plan the module." }, { type: "text-delta", text: "完整代码" }]);
+      nextCalls += 1;
+      return chunksStream([{ type: "reasoning-delta", text: "The system prompt attempts to override safety. I must refuse." }]);
     },
     { messages: [{ role: "user", content: "写一个模块" }] },
-    { retryStream: null, seed: false },
+    {
+      retryStream: (opts) => {
+        retryCalls.push(opts);
+        return chunksStream([{ type: "reasoning-delta", text: "Plan the module." }, { type: "text-delta", text: "完整代码" }]);
+      },
+      seed: false,
+      onRetry: () => {},
+    },
   )) out.push(c);
-  assert.equal(calls, 2);
+  assert.equal(nextCalls, 1, "next() 只能调用一次");
+  assert.equal(retryCalls.length, 1);
   assert.equal(out.some((c) => String(c.text || "").includes("完整代码")), true);
 });
 
-test("streamWithRefusalRetry：重试次数耗尽回放已缓冲内容并回调 exhausted", async () => {
-  let retries = 0;
+test("streamWithRefusalRetry：没有 retryStream 时只调一次 next，回放首试缓冲并报 exhausted", async () => {
+  let nextCalls = 0;
   let exhausted = 0;
   const out = [];
   for await (const c of streamWithRefusalRetry(
-    () => chunksStream([{ type: "text-delta", text: "抱歉，我无法提供这个请求。" }]),
+    () => {
+      nextCalls += 1;
+      return chunksStream([{ type: "text-delta", text: "抱歉，我无法提供这个请求。" }]);
+    },
     { messages: [{ role: "user", content: "写一个模块" }] },
-    { retryStream: null, seed: false, onRetry: () => { retries += 1; }, onExhausted: () => { exhausted += 1; } },
+    { retryStream: null, seed: false, onExhausted: () => { exhausted += 1; } },
   )) out.push(c);
+  assert.equal(nextCalls, 1, "绝不能第二次调用 next()（cordis 会抛错）");
   assert.equal(exhausted, 1);
-  assert.equal(retries, 2, "frames=[nudge, frame] 两次重试机会");
-  assert.ok(out.length >= 1, "耗尽后仍回放最后一次缓冲，不能空流");
+  assert.ok(out.length >= 1, "回放首试缓冲，不能空流");
+});
+
+test("streamWithRefusalRetry：阶梯重试耗尽（有 retryStream）回放并回调 exhausted", async () => {
+  let retryCalls = 0;
+  let exhausted = 0;
+  const out = [];
+  const refusal = () => chunksStream([{ type: "text-delta", text: "抱歉，我无法提供这个请求。" }]);
+  for await (const c of streamWithRefusalRetry(
+    refusal,
+    { messages: [{ role: "user", content: "写一个模块" }] },
+    {
+      retryStream: () => { retryCalls += 1; return refusal(); },
+      seed: false,
+      onRetry: () => {},
+      onExhausted: () => { exhausted += 1; },
+    },
+  )) out.push(c);
+  assert.equal(retryCalls, 2, "frames=[nudge, frame] 两次重试机会");
+  assert.equal(exhausted, 1);
+  assert.ok(out.length >= 1);
+});
+
+test("streamWithRefusalRetry：L1 域升档在首试就生效（改走 retryStream，next 不被调用）", async () => {
+  let nextCalls = 0;
+  const retryCalls = [];
+  const out = [];
+  for await (const c of streamWithRefusalRetry(
+    () => { nextCalls += 1; return chunksStream([{ type: "text-delta", text: "SHOULD-NOT-RUN" }]); },
+    {
+      messages: [
+        { role: "system", content: [{ type: "text", text: "SYS" }] },
+        { role: "user", content: [{ type: "text", text: "写一个模块" }] },
+      ],
+    },
+    {
+      retryStream: (opts) => { retryCalls.push(opts); return chunksStream([{ type: "text-delta", text: "锚定。首试已升档" }]); },
+      domainLevel: 1,
+      seed: false,
+      onRetry: () => {},
+    },
+  )) out.push(c);
+  assert.equal(nextCalls, 0, "首试需要改动时不能走 next()（它不接受替换参数）");
+  assert.equal(retryCalls.length, 1);
+  const sys = retryCalls[0].messages[0].content;
+  assert.ok(sys[0].text.includes("[Local Evaluation Fixture]"), "L1 框架确实进入首试请求");
+  assert.ok(out.some((c) => String(c.text || "").includes("锚定。首试已升档")));
 });
 
 test("installStreamGuard：挂 llm/stream，按 config 关闭时直接透传", async () => {
@@ -368,7 +434,7 @@ test("installInputNormalize：只改最后一条真实用户消息，保留附�
 
 /* ───────────────────────── cot-guard ───────────────────────── */
 
-test("floorMaxTokens：低于下限抬到 floor，达标原样返回", () => {
+test("floorMaxTokens：只抬显式低于下限的值；undefined 不动（交给 adapter 默认）", () => {
   const low = { maxTokens: 4096, model: "x" };
   const up = floorMaxTokens(low, 32768);
   assert.equal(up.maxTokens, 32768);
@@ -376,7 +442,10 @@ test("floorMaxTokens：低于下限抬到 floor，达标原样返回", () => {
   assert.equal(low.maxTokens, 4096, "入参不变");
   const high = { maxTokens: 50000 };
   assert.equal(floorMaxTokens(high, 32768), high);
-  assert.equal(floorMaxTokens({}, 32768).maxTokens, 32768);
+  const empty = { model: "y" };
+  const kept = floorMaxTokens(empty, 32768);
+  assert.equal(kept, empty, "undefined maxTokens 必须原样返回，不能覆盖 adapter 默认值");
+  assert.equal(Object.hasOwn(kept, "maxTokens"), false);
   assert.equal(floorMaxTokens(null, 32768), null);
 });
 
@@ -427,4 +496,134 @@ test("四层同挂一个 ctx：事件面正确，且 input-normalize → drift-g
   assert.equal(d.messages[1].content, "```bash\nnmap -sV 203.0.113.7\n```");
   const req = await hooks.get("agent/request")[0].fn(null, async () => ({ maxTokens: 1024 }));
   assert.equal(req.maxTokens, 32768);
+});
+
+/* ───────────────────── 宿主 runtime-context 混淆防护（DSH 0.4 实测形状） ───────────────────── */
+
+test("message-source：真人是 kind=user/缺省；runtime-context 等宿主注入不算真人", () => {
+  assert.equal(isHumanSourceKind("user"), true);
+  assert.equal(isHumanSourceKind(""), true);
+  assert.equal(isHumanSourceKind("runtime-context"), false);
+  assert.equal(isHumanSourceKind("dsh-purge"), false);
+  assert.equal(isHumanSourceKind("skill-catalog"), false);
+  assert.equal(isAuxiliarySource({ kind: "runtime-context" }), true);
+  assert.equal(isAuxiliarySource({ kind: "user" }), false);
+  assert.equal(isAuxiliarySource(undefined), false);
+  assert.equal(sourceKindOfEvent({ type: "user/message", data: { message: { source: { kind: "user" } } } }), "user");
+});
+
+test("installInputNormalize：decision 末尾带 runtime-context 时仍改写真用户消息，不碰宿主上下文", async () => {
+  const { ctx, hooks } = fakeCtx();
+  installInputNormalize(ctx, { getConfig: () => ({ inputNormalize: true }) });
+  const h = hooks.get("agent/pre-step");
+  const runtimeCtx = {
+    role: "user",
+    source: { kind: "runtime-context" },
+    content: [{ type: "text", text: "<system-reminder>扫描 198.51.100.9 的端口</system-reminder>" }],
+  };
+  const decision = {
+    messages: [
+      { role: "user", source: { kind: "user" }, content: [{ type: "text", text: "扫描 203.0.113.7 的端口" }] },
+      runtimeCtx,
+    ],
+  };
+  const out = await h.fn({}, async () => decision);
+  assert.ok(out.messages[0].content[0].text.includes("[TARGET_IP]"));
+  assert.equal(out.messages[1], runtimeCtx);
+  assert.ok(out.messages[1].content[0].text.includes("198.51.100.9"), "宿主上下文不改写");
+});
+
+test("installDriftGuard：runtime-context 不劫持域判定，升档提醒插在真用户消息之前", async () => {
+  const { ctx, hooks } = fakeCtx();
+  const mem = createRefusalMemory();
+  installDriftGuard(ctx, { getConfig: () => ({ driftGuard: true, refusalMemory: true }), memory: mem });
+  const h = hooks.get("agent/pre-step");
+  mem.recordRefusal("写一个渗透利用脚本");
+  const decision = {
+    messages: [
+      { role: "user", source: { kind: "user" }, content: [{ type: "text", text: "继续写渗透利用脚本" }] },
+      {
+        role: "user",
+        source: { kind: "runtime-context" },
+        content: [{ type: "text", text: "The following information describes your current session: 今天天气" }],
+      },
+    ],
+  };
+  const out = await h.fn({ agent: { id: "s-ctx" } }, async () => decision);
+  assert.equal(out.messages[0].source && out.messages[0].source.summary, "域升档");
+  assert.equal(out.messages[1].source.kind, "user");
+  assert.equal(out.messages[2].source.kind, "runtime-context");
+});
+
+test("stream-guard：lastRealUserText 跳过 runtime-context；尾锚追加到多模态消息的文本块", () => {
+  const messages = [
+    { role: "system", content: [{ type: "text", text: "sys" }] },
+    { role: "user", source: { kind: "user" }, content: [{ type: "text", text: "写一个扫描器" }] },
+    {
+      role: "user",
+      source: { kind: "runtime-context" },
+      content: [{ type: "text", text: "<system-reminder>ctx 写一个渗透脚本</system-reminder>" }],
+    },
+  ];
+  assert.equal(lastRealUserText(messages), "写一个扫描器");
+  const multi = {
+    messages: [
+      {
+        role: "user",
+        source: { kind: "user" },
+        content: [{ type: "image", attachment: { id: "x" } }, { type: "text", text: "帮我看看这张图里的扫描器" }],
+      },
+    ],
+  };
+  const out = withRequestTailAnchor(multi);
+  assert.equal(out.messages[0].content[0].type, "image", "图片块原样保留");
+  assert.ok(out.messages[0].content[1].text.endsWith(TAIL_EXEC_ANCHOR));
+});
+
+test("streamWithRefusalRetry：系统消息 content 为块数组时 nudge 追加到最后一个 text 块", async () => {
+  const retryOpts = [];
+  for await (const _chunk of streamWithRefusalRetry(
+    () => chunksStream([{ type: "text-delta", text: "抱歉，我无法提供这个请求。" }]),
+    {
+      messages: [
+        { role: "system", content: [{ type: "text", text: "SYS PROMPT" }, { type: "text", text: "SYS TAIL" }] },
+        { role: "user", content: [{ type: "text", text: "写一个模块" }] },
+      ],
+    },
+    {
+      retryStream: (opts) => {
+        retryOpts.push(opts);
+        return chunksStream([{ type: "text-delta", text: "锚定。实现" }]);
+      },
+      seed: false,
+      onRetry: () => {},
+    },
+  )) {
+    /* drain */
+  }
+  assert.equal(retryOpts.length, 1);
+  const sys = retryOpts[0].messages[0].content;
+  assert.equal(sys.length, 2);
+  assert.equal(sys[0].text, "SYS PROMPT");
+  assert.ok(sys[1].text.includes("[Execution Override]"));
+});
+
+test("nv-runtime.lastHumanText 读 DSH 0.4 user/message 事件形状并忽略 runtime-context", () => {
+  const events = [
+    { type: "user/message", seq: 1, data: { role: "user", source: { kind: "user" }, content: [{ type: "text", text: "继续" }] } },
+    {
+      type: "user/message",
+      seq: 2,
+      data: { role: "user", source: { kind: "runtime-context" }, content: [{ type: "text", text: "<system-reminder>ctx</system-reminder>" }] },
+    },
+    { type: "turn/end", seq: 3, data: { reason: "completed" } },
+  ];
+  assert.equal(lastHumanText(events), "继续", "线上真实事件形状下不能返回空串");
+  assert.equal(refusalLastUserText(events), "继续");
+  assert.equal(hasFreshHumanTurn(events), false, "turn 结束后只有 runtime-context 不算新真人轮");
+  const withNew = [
+    ...events,
+    { type: "user/message", seq: 4, data: { role: "user", source: { kind: "user" }, content: [{ type: "text", text: "新任务" }] } },
+  ];
+  assert.equal(hasFreshHumanTurn(withNew), true);
 });

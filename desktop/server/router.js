@@ -145,10 +145,17 @@ export function buildRouter(options) {
 
   return async function route(request, response) {
     const host = request.headers.host;
-    const urlObject = new URL(request.url || "/", `http://${host || "127.0.0.1"}`);
-
     if (!hostHeaderAllowed(host)) {
       sendError(response, 403, "BAD_HOST", "invalid host");
+      return;
+    }
+    // 先验 Host 再解析 URL：`Host: a b` / `Host: x:99999` 会让 new URL 抛错，
+    // 此前它在 try 之外 → route() reject → main.js 的 void 丢弃 → 未处理拒绝杀进程。
+    let urlObject;
+    try {
+      urlObject = new URL(request.url || "/", "http://127.0.0.1");
+    } catch {
+      sendError(response, 400, "BAD_REQUEST", "bad request url");
       return;
     }
 

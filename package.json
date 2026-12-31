@@ -37,6 +37,7 @@
   ],
   "scripts": {
     "test": "node --test \"scripts/test-*.mjs\"",
+    "test:armor": "node --test scripts/test-armor-runtime.mjs scripts/test-host-contract-shapes.mjs scripts/test-waterfall-contract.mjs scripts/test-stream-guard-contract.mjs scripts/test-nv-runtime.mjs",
     "platform": "node scripts/platform/cli.mjs",
     "platform:rules": "node scripts/platform/cli.mjs rules",
     "platform:test": "node scripts/platform/cli.mjs test",

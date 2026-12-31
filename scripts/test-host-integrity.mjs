@@ -61,10 +61,24 @@ test("inspectHost：没有 require_builtin 的 .node 时报 FAIL（崩溃同款�
   } finally { fs.rmSync(f.root, { recursive: true, force: true }); }
 });
 
-test("inspectHost：没有 app 目录直接 FAIL，不抛", () => {
+test("inspectHost：只有 app.asar（官方密封安装）→ 跳过而不是 FAIL", () => {
   const f = fixture();
   try {
     fs.rmSync(path.join(f.resources, "app"), { recursive: true, force: true });
+    const r = inspectHost(f.resources);
+    assert.equal(r.ok, true);
+    assert.equal(r.skipped, true);
+    assert.equal(r.layoutKind, "sealed-asar");
+    assert.equal(r.asarPresent, true);
+    assert.deepEqual(r.problems, []);
+  } finally { fs.rmSync(f.root, { recursive: true, force: true }); }
+});
+
+test("inspectHost：app 与 app.asar 都不存在才 FAIL，不抛", () => {
+  const f = fixture();
+  try {
+    fs.rmSync(path.join(f.resources, "app"), { recursive: true, force: true });
+    fs.rmSync(path.join(f.resources, "app.asar"), { force: true });
     const r = inspectHost(f.resources);
     assert.equal(r.ok, false);
     assert.match(r.problems[0], /app 目录不存在/);
@@ -93,4 +107,3 @@ test("missingFromUnpacked：运行时 .log 两边字节数不同不算缺口", (
     assert.deepEqual(r.missing, []);
   } finally { fs.rmSync(f.root, { recursive: true, force: true }); }
 });
-

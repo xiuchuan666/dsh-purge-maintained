@@ -38,6 +38,18 @@ export const PLAYBOOKS = Object.freeze([
     ],
   },
   {
+    id: 'test',
+    title: '新增或修改回归测试（node:test / 破甲契约）',
+    purpose: '每个已修 bug 固化一条可复现断言；宿主事件形状从 scripts/host-fixtures.mjs 取，禁止手写旧形状裸事件。',
+    steps: [
+      { do: '命名 scripts/test-<topic>.mjs（LF，node:test）；头部写 2–3 行 // 摘要；确认命中 catalog.mjs AREAS 正则，否则先扩正则。', files: ['scripts/platform/catalog.mjs', 'scripts/host-fixtures.mjs'] },
+      { do: '宿主事件/消息夹具一律从 scripts/host-fixtures.mjs 取（userMessageEvent/assistantMessageEvent/runtimeContextMessage/decisionWithRuntimeTail）；涉及宿主树/补丁的用 scripts/platform/sandbox.mjs 隔离。', files: ['scripts/host-fixtures.mjs', 'scripts/platform/sandbox.mjs'] },
+      { do: '破甲改动至少补一条：流头判定正反例表 / waterfall next 单次调用 / runtime-context 矩阵 / 注入 role 校验。', files: ['scripts/test-host-contract-shapes.mjs', 'scripts/test-waterfall-contract.mjs', 'scripts/test-stream-guard-contract.mjs'] },
+      { do: 'git add 新测试 → node scripts/check-eol.mjs --update；新增/修改 lib 模块后跑 npm run test:full:stable && npm run test:baseline 并 review docs/test-baseline.json（只许新增/上升）。', files: ['docs/eol-baseline.json', 'docs/test-baseline.json'] },
+      { do: '验证：npm run platform:rules && node scripts/platform/cli.mjs test scripts/test-<topic>.mjs && npm run test:armor && npm run check。' },
+    ],
+  },
+  {
     id: 'ui',
     title: '修改前端 UI / 注入 Dock',
     purpose: 'client.js 是产物；源片段改 lib/redteam/client.js 后必须构建。',

@@ -27,7 +27,7 @@ export const AREAS = Object.freeze([
   {
     id: 'prompt',
     title: '提示词注入 / 身份 / 锚点 / 拒答 / nv 运行时',
-    match: /^test-(prompt-.*|armor-runtime|inject-write|identity-assembly|anchor.*|refusal-.*|nv-.*|continue-retry|fetch-guard|role-section.*|default-prompt-card)\.mjs$/,
+    match: /^test-(prompt-.*|armor-runtime|host-contract-shapes|waterfall-contract|stream-guard-contract|inject-write|identity-assembly|anchor.*|refusal-.*|nv-.*|continue-retry|fetch-guard|role-section.*|default-prompt-card)\.mjs$/,
   },
   {
     id: 'host',

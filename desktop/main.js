@@ -553,7 +553,17 @@ async function main() {
 
   const server = http.createServer((request, response) => {
     lastRequestAt = Date.now();
-    void route(request, response);
+    void Promise.resolve(route(request, response)).catch((error) => {
+      serverLog("error", `route failed: ${error && error.message ? error.message : error}`);
+      try {
+        if (!response.headersSent) {
+          response.writeHead(500, { "content-type": "application/json; charset=utf-8" });
+          response.end(JSON.stringify({ ok: false, error: "internal error" }));
+        } else {
+          response.end();
+        }
+      } catch { /* socket already gone */ }
+    });
   });
   server.on("error", (error) => {
     serverLog("error", `HTTP 服务失败：${error && error.message ? error.message : error}`);
