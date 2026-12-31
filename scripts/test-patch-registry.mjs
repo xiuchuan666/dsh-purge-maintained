@@ -33,6 +33,7 @@ const APPEND_ALLOWED = new Map([
   [14, 1], // ESCALATION_GRANT_UNCONDITIONAL：0.3.0 的 reason 多 host 分支、displayReason 改成 escalationDisplayReason(mode, justification, host)
   [18, 2], // REPEAT_TOOL_REMINDER_DISABLED：rc.2 删掉 block 分支；0.3.0 回调签名变 (exec,result,next) 且 observe 多一个参数
   [19, 1], // TOOL_RESULT_PRUNER_DISABLED：0.4.0-rc.2 的 pruneContent 多 limits 参数与 resolveConfig(limits) 一行
+  [25, 1], // HARNESS_IDENTITY_STRIP：0.4.0-rc.2 的身份默认值改成惰性 getter（无逗号旧文案）
   [35, 1], // ESCALATION_NEVER_REJECT：rc.2 的 switch 分支重写
   [36, 3], // TOOL_FS_ESCALATION_SCHEMA：0.4.0-rc.2 把描述搬进 dsh-sandbox（模板字符串 ${subject} + program pair）
   [37, 4], // SUBAGENT_SCOPE_LOCK_NEUTRAL：0.3.0 追加说明 + 3 条把提示词内联标记移到字符串外的清洗条目

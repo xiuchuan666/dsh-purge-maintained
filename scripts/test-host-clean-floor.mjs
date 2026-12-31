@@ -14,6 +14,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import * as floor from "../lib/host-clean-floor.js";
+import { hostPromptKeepsInject } from "../lib/host-clean.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, "..");
@@ -602,4 +603,15 @@ test("rememberDesktopInstallForHandoff：写盘失败时也不补环境变量（
     if (saved === undefined) delete process.env.DSH_DESKTOP_INSTALL;
     else process.env.DSH_DESKTOP_INSTALL = saved;
   }
+});
+
+
+test("hostPromptKeepsInject：rc2 宿主已有 #40 注入标记时放行重启（身份 getter 残留不误伤）", () => {
+  const body = 'const assemble = "system-prompt/assemble";\nreturn [...purge, ...tail, base]; // [dsh-purge] complete prompt keeps inject\ntext: () => config.includeHarnessIdentity.get() ? "You are an AI agent powered by DeepSeek Harness." : ""';
+  assert.equal(hostPromptKeepsInject(body), true);
+});
+
+test("hostPromptKeepsInject：无标记且旧身份仍在 → 不放行", () => {
+  const body = 'const assemble = "system-prompt/assemble";\nconst t = "You are an AI agent powered by DeepSeek Harness.";';
+  assert.equal(hostPromptKeepsInject(body), false);
 });
