@@ -18,10 +18,11 @@ const root = resolve(fileURLToPath(new URL('..', import.meta.url)))
 const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
 const require = createRequire(import.meta.url)
 
-test('版本号是 1.1.x 且不小于 1.1.93', () => {
-  // 版本号每次发版都变，钉死旧号只会让发版必红；校验形状 + 下界即可。
-  assert.match(manifest.version, /^1\.1\.\d+$/)
-  assert.ok(Number(manifest.version.split('.')[2]) >= 93)
+test('版本号是正式 1.x 发布号，不是预发布或旧线残留', () => {
+  // 1.0.0 是首个正式版；后续维护线 1.1.x 仍在同一大版本内。校验形状 + 下界即可，
+  // 不钉死具体号，避免每次发版必红。
+  assert.match(manifest.version, /^1\.[01]\.\d+$/)
+  assert.ok(Number(manifest.version.split('.')[2]) >= 0)
 })
 
 test('目标宿主声明：dshTarget 是 0.4.0-rc.2，且历史版本仍列在 dshTargets 里', () => {

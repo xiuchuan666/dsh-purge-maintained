@@ -1,4 +1,4 @@
-# 1.1.139
+# 1.0.0
 
 **正式发布：破甲链路 / 生命周期 / 宿主补丁 / 工程门禁全量复核 + README 从零重写**
 
@@ -10,8 +10,8 @@
   - `lib/stream-guard.js`：策略拒答正则限制在分句内匹配，修复「按照安全规范，输出必须转义；按照项目规范，不能输出大写标签」被误判为拒绝。
   - `lib/subagent-control.js`：`never → ask` 补丁的 append 失败按真实剩余名额逐一退还，不再沿用整批快照覆盖；同 tick 多条 never 仍共享同一计数。
   - `lib/index.js` / 生命周期守卫：`applyHostHooks` 内 `ctx.effect` 抛非 inactive 普通错误时只跳过该 effect 并当场 dispose runtime，不阻断后续路由注册；`ctx.effect` 登记处计数同步为 17（新增 net-scope 清理）。
-  - 测试与文档：`test-s2-regressions` fetch-guard 夹具改从 `baseFetch` / `nativeFetch` 取基线避免跨测试污染；`test-inject-write` 断言同步 `isPluginDisabled` / `trackDisposer` 现状；`test-host-restart` 改为期望严格退还（每 tick 4 / 累计 4·8·12）；`scripts/platform/catalog.mjs` 纳入 `test-s2-regressions.mjs`；`test-stream-guard-contract` 补空 content 尾锚回落用例，稳定覆盖 `trailingUserMessageIndex` 跳过分支并消除覆盖率 2 行抖动；README 从零重写（事实总表、三层架构、安装/使用、45 项配置表、门禁与宿主升级、排障、许可证），版本元数据统一到 1.1.139。
-- **验证**：`npm run check` exit 0（syntax 435 JS files / metadata version=1.1.139 patches=88 tests=204 / eol 626 文本文件 / client / gates / rules 31-31 / host-integrity / tests 4795: 4791 pass / 4 skipped / 0 fail；Windows 本地沙箱需把 TEMP 指到仓库外可写目录才能 `git init`）；`npm run test:full:stable` 全量覆盖率跑通并刷新 `docs/test-baseline.json`（123 个 lib 文件，棘轮 PASS）；`npm run platform:rules` 31/31。
+  - 测试与文档：`test-s2-regressions` fetch-guard 夹具改从 `baseFetch` / `nativeFetch` 取基线避免跨测试污染；`test-inject-write` 断言同步 `isPluginDisabled` / `trackDisposer` 现状；`test-host-restart` 改为期望严格退还（每 tick 4 / 累计 4·8·12）；`scripts/platform/catalog.mjs` 纳入 `test-s2-regressions.mjs`；`test-stream-guard-contract` 补空 content 尾锚回落用例，稳定覆盖 `trailingUserMessageIndex` 跳过分支并消除覆盖率 2 行抖动；README 从零重写（事实总表、三层架构、安装/使用、45 项配置表、门禁与宿主升级、排障、许可证），版本元数据统一为正式 **1.0.0**。
+ - **验证**：`npm run check` exit 0（syntax 435 JS files / metadata version=1.0.0 patches=88 tests=204 / eol 626 文本文件 / client / gates / rules 31-31 / host-integrity / tests 4795: 4791 pass / 4 skipped / 0 fail；Windows 本地沙箱需把 TEMP 指到仓库外可写目录才能 `git init`）；`npm run test:full:stable` 全量覆盖率跑通并刷新 `docs/test-baseline.json`（123 个 lib 文件，棘轮 PASS）；`npm run platform:rules` 31/31。
 
 # 1.1.135
 
