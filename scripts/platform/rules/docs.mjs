@@ -5,6 +5,7 @@ import { DELETED_DOCS, LIVING_DOCS } from '../constraints.mjs';
 import { readJson, readText, exists, stableJson } from '../common.mjs';
 import { auditDocs } from '../docs-audit.mjs';
 import { defineRule } from '../rules-engine.mjs';
+import { PLAYBOOKS } from '../playbooks.mjs';
 
 export function parseReadmeConfigTable(readmeText) {
   const lines = String(readmeText || '').split(/\r?\n/);
@@ -149,6 +150,44 @@ export const docsRules = [
       }
       for (const dead of DELETED_DOCS) {
         if (text.includes(dead)) problems.push(`AGENTS.md 仍在引用已删文档 ${dead}`);
+      }
+      return { ok: problems.length === 0, detail: problems.join('; ') };
+    },
+  }),
+
+  defineRule({
+    id: 'docs.oneclick-primary',
+    area: 'docs',
+    title: '一键安装脚本是插件安装的首要入口（薄壳齐全，README / AGENTS / install playbook 口径一致）',
+    replaces: ['release-notes.md 1.1.135 文档与入口', 'README.md 快速开始'],
+    run(ctx) {
+      const problems = [];
+      for (const file of ['scripts/oneclick.mjs', 'install.ps1', 'install.sh', 'uninstall.ps1', 'uninstall.sh', '一键安装.bat', '一键卸载.bat']) {
+        if (!exists(ctx.root, file)) problems.push(`缺一键安装入口文件 ${file}`);
+      }
+      const entryRe = /(首要|首选)入口/;
+      const readme = readText(ctx.root, 'README.md', '');
+      const secMatch = /^##\s+快速开始\s*$/m.exec(readme);
+      if (!secMatch) problems.push('README 缺少 ## 快速开始 小节');
+      else {
+        const after = readme.slice(secMatch.index + secMatch[0].length);
+        const next = /^##\s+/m.exec(after);
+        const section = next ? after.slice(0, next.index) : after;
+        const lead = section.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).slice(0, 3).join('\n');
+        if (!section.includes('一键安装')) problems.push('README 快速开始未提一键安装');
+        if (!entryRe.test(lead)) problems.push('README 快速开始开头未声明一键安装是首要入口');
+        if (!section.includes('npm pack') || !section.includes('不需要手动')) problems.push('README 快速开始未说明改源码后重跑一键安装会自动 npm pack（无需手动打包）');
+      }
+      const agents = readText(ctx.root, 'AGENTS.md', '');
+      if (!agents.includes('一键安装')) problems.push('AGENTS.md 未提一键安装');
+      if (!entryRe.test(agents)) problems.push('AGENTS.md 未声明一键安装是首要入口');
+      if (/只走[^\n]*profile:install/.test(agents)) problems.push('AGENTS.md 仍把 profile:install 说成「只走」的安装入口');
+      const installPb = PLAYBOOKS.find((p) => p.id === 'install');
+      if (!installPb) problems.push('playbooks 缺少 install playbook');
+      else {
+        const first = installPb.steps[0]?.do || '';
+        if (!first.includes('一键安装') || !first.includes('oneclick.mjs')) problems.push('install playbook 第 1 步不是一键安装（oneclick.mjs）');
+        if (!installPb.purpose.includes('一键安装') || !entryRe.test(installPb.purpose)) problems.push('install playbook purpose 未声明一键安装是首要入口');
       }
       return { ok: problems.length === 0, detail: problems.join('; ') };
     },

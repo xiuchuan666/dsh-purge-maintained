@@ -12,6 +12,7 @@
 - `npm run platform:docs` — 文档审计（死链/白名单/体积/过期快照；`scripts/doc-audit.mjs`）
 - `npm run platform -- playbook <feature|patch|prompt|ui|host-upgrade|release|install|docs>` — 开发/发版/安装步骤
 - `npm run platform -- doctor` — 环境与临时产物诊断
+- `npm run oneclick -- install|uninstall|doctor|backups|restore` — 一键安装/卸载引擎；日常安装插件走根目录一键脚本（**首要入口**）
 - `npm run check` — 全门禁（syntax/metadata/eol/client/gates/platform rules/test）
 - `npm run test:full` — 覆盖率棘轮全量验证；覆盖率数字抖动时用 `npm run test:full:stable`（串行 `--test-concurrency=1`）
 
@@ -37,7 +38,7 @@
 - 演练台工具与 UI：`lib/redteam/tool-specs-*.js`、`lib/redteam/client.js`
 - 回归测试：`scripts/test-<主题>.mjs`（自动被 `npm test` 与平台目录发现）
 - 隔离工具：`scripts/platform/sandbox.mjs`（`makeSandbox` / `withEnv` / `withPlatform`）；运行器 `scripts/platform/isolated-runner.mjs`
-- 一键安装/卸载：`scripts/oneclick.mjs`（install / uninstall / doctor / backups / restore）；薄壳 `install.ps1` / `install.sh` / `uninstall.ps1` / `uninstall.sh` / `一键安装.bat` / `一键卸载.bat`；回滚点在 `$DSH_HOME/plugin-backups/dsh-purge/`，版本 1.1.135 起。
+- 一键安装/卸载（**插件安装的首要入口**）：`scripts/oneclick.mjs`（install / uninstall / doctor / backups / restore）；薄壳 `install.ps1` / `install.sh` / `uninstall.ps1` / `uninstall.sh` / `一键安装.bat` / `一键卸载.bat`；回滚点在 `$DSH_HOME/plugin-backups/dsh-purge/`。改源码后直接重跑一键安装（引擎会自动 `npm pack` 当前本地源码，不需要手动打包）；改安装逻辑同步薄壳与 `scripts/test-oneclick-install.mjs`，规则 `docs.oneclick-primary` 守门。
 
 ## 行尾（EOL）
 
@@ -52,4 +53,4 @@
 - 涉及宿主探测 / shim / `applyPatchesAllHosts` 的测试隔离 `DSH_BASE`、`DSH_HOME`、`PATH`、`APPDATA`、`LOCALAPPDATA`、`npm_config_prefix`；用 `makeSandbox` 或 `withEnv`。
 - 临时目录放 `os.tmpdir()` 并在清理；新测试不得使用 `.only`；测试文件保持 LF。
 - 交付前必跑：`npm run check`，改运行时逻辑/新增测试再加 `npm run test:full`，改 `lib/redteam/client.js` 先跑 `npm run build:client`。
-- 安装到本机只走 `npm run profile:install` / `npm run host:install`（或 `platform -- playbook install`），不要手工拷贝 `node_modules/dsh-purge` 或直接 `taskkill` 宿主。
+- 安装插件到本机**首选一键安装**：`一键安装.bat`（Windows）/ `./install.sh -a`（macOS/Linux）→ `scripts/oneclick.mjs`；`npm run profile:install` 是底层事务引擎，`npm run host:install` 只管宿主换树，都不是日常安装入口。不要手工拷贝 `node_modules/dsh-purge` 或直接 `taskkill` 宿主。

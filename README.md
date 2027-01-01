@@ -46,8 +46,12 @@
 
 ## 快速开始
 
-**Windows**：双击 `一键安装.bat`，或 `install.ps1 -Force -Apply`。脚本会下载或使用本地源码，写入 profile、应用补丁、重启宿主。
-**macOS / Linux / Git Bash**：`./install.sh -a`（等价于安装并应用），卸载用 `./uninstall.sh`。两边都需要 Node >= 24；找不到系统 node 时，脚本会自动改用 DSH 自带的 node。
+**一键安装脚本是插件安装的首要入口。** 安装、更新、回滚都优先从它走；`npm run profile:install` / `npm run host:install` 只是底层引擎或宿主换树工具，不是日常安装入口。脚本会写入 profile、应用补丁、重启宿主；卸载同样走一键卸载。
+
+**Windows**：双击 `一键安装.bat`（等价于 `install.ps1 -Force -Apply`）。
+**macOS / Linux / Git Bash**：`./install.sh -a`（安装并应用），卸载用 `./uninstall.sh`。两边都需要 Node >= 24；找不到系统 node 时，脚本会自动改用 DSH 自带的 node。
+
+在仓库目录里运行一键安装时，脚本直接使用**当前本地源码**：引擎会先对这份源码执行 `npm pack` 生成新的 `dsh-purge-<版本>.tgz` 再安装。所以**改完源码或参数后，不需要手动重新打包 TGZ，直接重跑一键安装即可生效**。只有不在仓库里运行时，脚本才会从 GitHub 下载 `main` 的 `main.zip` 再装（见下文）。
 
 ```powershell
 .\install.ps1                     # 安装 / 更新（默认 desktop profile）
@@ -77,9 +81,10 @@
 
 - 动文件前先写回滚点到 `$DSH_HOME/plugin-backups/dsh-purge/<时间戳>/`；`-Restore` 把快照原样写回。
 - 默认会关掉正在运行的桌面宿主，装完重启；`-NoRestart` 只改文件。`-Apply` 调 `bin/dsh-purge.js --apply` 把 88 条补丁打上。
-- 不想用一键脚本的手动链路：`npm pack` → tgz 放 `$DSH_HOME/plugins/` → `dsh plugin --profile desktop add "file:…tgz"` → `node node_modules/dsh-purge/scripts/ensure-profile-bundle.mjs`。完成标志三条：`node_modules/dsh-purge/package.json` 存在、`dsh.profile.bundles` 含 `dsh-purge`、profile 的 `cordis.patch.yml` 里有 `id: dsh-purge` 的 insert。
+- 一键脚本不可用时的回退手动链路（排障用，**不是常规入口**）：`npm pack` → tgz 放 `$DSH_HOME/plugins/` → `dsh plugin --profile desktop add "file:…tgz"` → `node node_modules/dsh-purge/scripts/ensure-profile-bundle.mjs`。完成标志三条：`node_modules/dsh-purge/package.json` 存在、`dsh.profile.bundles` 含 `dsh-purge`、profile 的 `cordis.patch.yml` 里有 `id: dsh-purge` 的 insert。
 - **卸载**：先 `pnpm remove dsh-purge`，再 `dsh-purge --uninstall`（还原补丁 / shim / cmd-flash，清 `$DSH_HOME/dsh-purge` 数据目录），最后清理 `package.json` 残留、`cordis.patch.yml` insert 与 `node_modules/dsh-purge`。回滚点默认保留，`-PurgeBackups` 才删。
 - **重启 → 应用 → 验证**（没带 `-Apply` 时）：完全退出宿主再开 → 会话标题旁点 **dsh-purge** →「清洗」→「应用」→ 自动重启一次 → 聊天里 `/purge status`。Web 的按钮只动 Web，桌面的只动桌面，别在一个面里点另一个面的应用。
+- 一键安装脚本是插件的一部分：新能力要能被安装上时，优先复用 `scripts/oneclick.mjs` 已有事务/回滚/doctor；改动安装、卸载、回滚逻辑必须同步更新薄壳与 `scripts/test-oneclick-install.mjs`，并跑 `npm run platform:rules`（`docs.oneclick-primary` 守住「首要入口」口径）。
 
 ---
 
@@ -291,15 +296,15 @@ docs/                机器基线（契约/闸表/覆盖率/行尾）、提示�
 
 **本机更新走本地 tgz，不走面板在线检测。** `lib/update.js` 的 `ONLINE_UPDATES_ENABLED = false` 在门口直接堵死在线更新；启动路径恒不自动升级，`autoUpdateIfNeeded()` 直接 `skipped: "manual-only"`，也不会静默显示「已是最新」。
 
-真实更新步骤：
+真实更新步骤（**首选一键安装，不需要手动打包**）：
 
 ```sh
 git pull
-# 改 package.json.version → 改 release-notes.md 首行 → npm run check
-npm pack
-cp dsh-purge-<新版本>.tgz "$DSH_HOME/plugins/"
-# 改 profile package.json 的依赖指向 → 重装 → 重启 → 应用
+# 需要发版时：改 package.json.version → release-notes.md 首行 → npm run check
+# 在仓库目录里重跑一键安装：双击 一键安装.bat，或 ./install.sh -a
 ```
+
+一键安装会在仓库目录里对当前本地源码自动 `npm pack`，再按 profile 现状走事务式更新（已装）或 pnpm 首次引导（未装）；动文件前自动写回滚点，失败自动还原。需要回退时用 `.\install.ps1 -Restore <时间戳>` 或 `./install.sh -r <时间戳>`。`node scripts/profile-install.mjs --tgz <tgz> --exe <exe> --apply [--force]` 是底层事务实现，只供脚本/调试使用。
 
 包已标 `"private": true`，`npm publish` 会直接拒绝；分发走本仓库与本地 tgz。
 
@@ -309,7 +314,9 @@ cp dsh-purge-<新版本>.tgz "$DSH_HOME/plugins/"
 
 **会话标题旁没有按钮。** 在对应 profile 跑 `dsh --dump-config`，找本体行 `id: dsh-purge`（不是 `dsh-purge-redteam`）。没有就补跑 `node node_modules/dsh-purge/scripts/ensure-profile-bundle.mjs`，然后完全退出重开。
 
-**市场报 `already queued: dsh-purge`。** 不要点市场，回安装章用一键脚本或 `dsh plugin add`。装过了就先卸再装。
+**市场报 `already queued: dsh-purge`。** 不要点市场，回「快速开始」用一键安装脚本。装过了就先卸载再装。
+
+**改了源码，一键安装后没生效。** 确认是在仓库目录里运行的一键安装（仓库内直接用当前源码并自动重新打包；仓库外才会下载 GitHub 的 `main.zip`）。装完要完全退出宿主重开；没带 `-Apply` 时还要在面板里点「应用」。
 
 **`check:client` 报 stale。** 改了 `lib/redteam/client.js` 却没重新生成产物，跑 `npm run build:client`。
 

@@ -121,3 +121,26 @@ test('Rule fixture: 策略护栏能守住 1.1.124/1.1.126 的解限底线（8 �
   assert.equal(ev.selected, 80);
   assert.deepEqual(ev.skipped, [18, 19, 22, 23, 24, 55, 72, 75]);
 });
+
+test('Rule fixture: docs.oneclick-primary 抓得到「一键安装不再是首要入口」的文档回退', async () => {
+  const sandbox = makeSandbox('dsh-platform-oneclick-');
+  try {
+    for (const file of ['scripts/oneclick.mjs', 'install.ps1', 'install.sh', 'uninstall.ps1', 'uninstall.sh', '一键安装.bat', '一键卸载.bat']) {
+      fs.mkdirSync(path.dirname(path.join(sandbox.dir, file)), { recursive: true });
+      fs.writeFileSync(path.join(sandbox.dir, file), '// fixture\n');
+    }
+    // 旧口径：快速开始只提一键脚本但不是首要入口；AGENTS 仍说「只走 profile:install」
+    fs.writeFileSync(path.join(sandbox.dir, 'README.md'), '## 快速开始\n\n双击 一键安装.bat 安装。\n');
+    fs.writeFileSync(path.join(sandbox.dir, 'AGENTS.md'), '安装到本机只走 `npm run profile:install`。\n');
+    const rule = ALL_RULES.find((r) => r.id === 'docs.oneclick-primary');
+    assert.ok(rule, '缺少 docs.oneclick-primary 规则');
+    const report = await runRules([rule], { root: sandbox.dir });
+    assert.equal(report.ok, false);
+    const detail = report.results[0].detail;
+    assert.match(detail, /README 快速开始开头未声明一键安装是首要入口/);
+    assert.match(detail, /AGENTS\.md 未声明一键安装是首要入口/);
+    assert.match(detail, /只走/);
+  } finally {
+    sandbox.cleanup();
+  }
+});

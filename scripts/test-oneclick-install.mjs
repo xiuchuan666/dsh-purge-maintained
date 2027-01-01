@@ -1090,3 +1090,33 @@ test("PowerShell 实机（仅 Windows）：install.ps1 -Doctor 在沙箱上 DOCT
   assert.ok(String(write.stdout).includes("DRY-RUN 完成"), String(write.stdout).slice(-800));
   assert.equal(oc.listBackups(fresh.home).length, 0, "DryRun 不该写回滚点");
 });
+
+test("首要入口口径：README / AGENTS / install playbook 都把一键安装排在第一位，并写明改源码后自动 npm pack", async () => {
+  const readme = readText("README.md");
+  const start = readme.indexOf("## 快速开始");
+  assert.ok(start >= 0, "README 缺少 ## 快速开始");
+  const sec = readme.slice(start, readme.indexOf("\n## ", start + 1));
+  assert.match(sec, /一键安装脚本是插件安装的首要入口/);
+  assert.ok(sec.indexOf("一键安装") < sec.indexOf("dsh plugin"), "README 快速开始必须先讲一键安装，再提回退手动链路");
+  assert.match(sec, /npm pack/);
+  assert.match(sec, /不需要手动重新打包 TGZ/);
+  // 更新策略同样以一键安装为首选，不再把手动 npm pack 列为步骤
+  const upd = readme.slice(readme.indexOf("## 更新策略"), readme.indexOf("\n## 排障"));
+  assert.match(upd, /首选一键安装/);
+  assert.equal(/```sh\r?\n[\s\S]*?\r?\nnpm pack\r?\n/.test(upd), false, "更新策略不应再把手动 npm pack 当步骤");
+
+  const agents = readText("AGENTS.md");
+  assert.ok(/一键安装[^\n]*首要入口|首要入口[^\n]*一键安装/.test(agents), "AGENTS.md 必须声明一键安装是首要入口");
+  assert.equal(/只走[^\n]*profile:install/.test(agents), false, "AGENTS.md 不得再说安装「只走 profile:install」");
+
+  const { PLAYBOOKS } = await import("./platform/playbooks.mjs");
+  const pb = PLAYBOOKS.find((p) => p.id === "install");
+  assert.ok(pb, "缺少 install playbook");
+  assert.match(pb.purpose, /首要入口/);
+  assert.match(pb.steps[0].do, /一键安装/);
+  assert.match(pb.steps[0].do, /oneclick\.mjs/);
+  assert.match(pb.steps[1].do, /npm pack/);
+  assert.match(pb.steps[1].do, /不需要手动/);
+  const profileIdx = pb.steps.findIndex((s) => /profile-install\.mjs/.test(s.do));
+  assert.ok(profileIdx > 0, "profile-install 只能作为底层引擎出现在一键安装之后");
+});
