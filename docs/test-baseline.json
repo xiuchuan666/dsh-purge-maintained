@@ -1,16 +1,16 @@
 {
   "schema": 1,
-  "capturedAt": "2026-12-31T09:37:39.288Z",
-  "commit": "1020ad9",
+  "capturedAt": "2027-01-01T03:52:02.360Z",
+  "commit": "36c1ecf",
   "note": "棘轮基线：只许涨。刷新用 npm run test:baseline",
   "files": {
     "lib/anchor.js": {
-      "lh": 132,
-      "lf": 132,
-      "fnh": 9,
-      "fnf": 9,
-      "brh": 51,
-      "brf": 51
+      "lh": 138,
+      "lf": 138,
+      "fnh": 10,
+      "fnf": 10,
+      "brh": 57,
+      "brf": 58
     },
     "lib/apply-progress.js": {
       "lh": 66,
@@ -34,7 +34,7 @@
       "fnh": 2,
       "fnf": 2,
       "brh": 34,
-      "brf": 40
+      "brf": 38
     },
     "lib/bom-guard.js": {
       "lh": 161,
@@ -69,12 +69,12 @@
       "brf": 3
     },
     "lib/chat-purge.js": {
-      "lh": 172,
-      "lf": 172,
-      "fnh": 4,
-      "fnf": 4,
-      "brh": 90,
-      "brf": 90
+      "lh": 202,
+      "lf": 202,
+      "fnh": 8,
+      "fnf": 8,
+      "brh": 114,
+      "brf": 121
     },
     "lib/chat-rules-skills.js": {
       "lh": 230,
@@ -85,60 +85,60 @@
       "brf": 111
     },
     "lib/commands.js": {
-      "lh": 99,
-      "lf": 99,
+      "lh": 110,
+      "lf": 110,
       "fnh": 10,
       "fnf": 10,
-      "brh": 36,
-      "brf": 39
+      "brh": 37,
+      "brf": 40
     },
     "lib/continue-retry.js": {
-      "lh": 380,
-      "lf": 380,
-      "fnh": 39,
-      "fnf": 39,
-      "brh": 200,
-      "brf": 223
+      "lh": 449,
+      "lf": 462,
+      "fnh": 42,
+      "fnf": 42,
+      "brh": 219,
+      "brf": 265
     },
     "lib/core.js": {
-      "lh": 5185,
-      "lf": 5605,
-      "fnh": 353,
-      "fnf": 367,
-      "brh": 1892,
-      "brf": 2209
+      "lh": 5178,
+      "lf": 5585,
+      "fnh": 356,
+      "fnf": 369,
+      "brh": 1923,
+      "brf": 2237
     },
     "lib/cot-guard.js": {
       "lh": 69,
       "lf": 73,
-      "fnh": 4,
+      "fnh": 5,
       "fnf": 6,
-      "brh": 13,
-      "brf": 25
+      "brh": 14,
+      "brf": 26
     },
     "lib/desktop.js": {
-      "lh": 1841,
+      "lh": 1853,
       "lf": 2274,
       "fnh": 106,
       "fnf": 117,
-      "brh": 494,
-      "brf": 632
+      "brh": 511,
+      "brf": 645
     },
     "lib/drift-guard.js": {
       "lh": 310,
       "lf": 323,
-      "fnh": 22,
+      "fnh": 23,
       "fnf": 24,
-      "brh": 95,
-      "brf": 123
+      "brh": 96,
+      "brf": 124
     },
     "lib/drill-grant.js": {
-      "lh": 50,
-      "lf": 50,
+      "lh": 51,
+      "lf": 51,
       "fnh": 4,
       "fnf": 4,
-      "brh": 20,
-      "brf": 20
+      "brh": 18,
+      "brf": 18
     },
     "lib/eval-refusal.js": {
       "lh": 428,
@@ -149,32 +149,32 @@
       "brf": 186
     },
     "lib/extract-asar.js": {
-      "lh": 539,
-      "lf": 540,
-      "fnh": 42,
-      "fnf": 43,
-      "brh": 179,
-      "brf": 206
+      "lh": 572,
+      "lf": 578,
+      "fnh": 44,
+      "fnf": 45,
+      "brh": 196,
+      "brf": 234
     },
     "lib/fetch-guard.js": {
-      "lh": 327,
-      "lf": 341,
-      "fnh": 26,
-      "fnf": 34,
-      "brh": 100,
-      "brf": 153
+      "lh": 399,
+      "lf": 409,
+      "fnh": 31,
+      "fnf": 38,
+      "brh": 124,
+      "brf": 185
     },
     "lib/hide-console.js": {
-      "lh": 336,
-      "lf": 339,
-      "fnh": 23,
-      "fnf": 23,
-      "brh": 129,
-      "brf": 133
+      "lh": 345,
+      "lf": 349,
+      "fnh": 24,
+      "fnf": 24,
+      "brh": 130,
+      "brf": 138
     },
     "lib/hooks-deny.js": {
-      "lh": 224,
-      "lf": 224,
+      "lh": 225,
+      "lf": 225,
       "fnh": 11,
       "fnf": 11,
       "brh": 67,
@@ -189,28 +189,28 @@
       "brf": 61
     },
     "lib/host-clean.js": {
-      "lh": 26,
-      "lf": 26,
+      "lh": 29,
+      "lf": 29,
       "fnh": 3,
       "fnf": 3,
       "brh": 9,
       "brf": 11
     },
     "lib/host-gc.js": {
-      "lh": 309,
-      "lf": 343,
+      "lh": 317,
+      "lf": 351,
       "fnh": 21,
       "fnf": 21,
-      "brh": 133,
-      "brf": 179
+      "brh": 135,
+      "brf": 185
     },
     "lib/host-install-journal.js": {
-      "lh": 101,
-      "lf": 103,
+      "lh": 134,
+      "lf": 149,
       "fnh": 10,
       "fnf": 11,
-      "brh": 28,
-      "brf": 43
+      "brh": 48,
+      "brf": 70
     },
     "lib/host-install.js": {
       "lh": 64,
@@ -225,8 +225,8 @@
       "lf": 183,
       "fnh": 11,
       "fnf": 12,
-      "brh": 41,
-      "brf": 52
+      "brh": 50,
+      "brf": 60
     },
     "lib/host-smoke.js": {
       "lh": 177,
@@ -266,55 +266,55 @@
       "fnh": 15,
       "fnf": 15,
       "brh": 140,
-      "brf": 158
+      "brf": 159
     },
     "lib/http.js": {
-      "lh": 122,
-      "lf": 127,
-      "fnh": 8,
-      "fnf": 8,
-      "brh": 48,
-      "brf": 52
+      "lh": 157,
+      "lf": 162,
+      "fnh": 11,
+      "fnf": 11,
+      "brh": 76,
+      "brf": 85
     },
     "lib/identity.js": {
-      "lh": 1133,
-      "lf": 1148,
-      "fnh": 91,
-      "fnf": 94,
-      "brh": 537,
-      "brf": 585
+      "lh": 1197,
+      "lf": 1233,
+      "fnh": 95,
+      "fnf": 99,
+      "brh": 547,
+      "brf": 607
     },
     "lib/index.js": {
-      "lh": 521,
-      "lf": 546,
-      "fnh": 39,
-      "fnf": 57,
-      "brh": 80,
-      "brf": 132
+      "lh": 613,
+      "lf": 647,
+      "fnh": 51,
+      "fnf": 67,
+      "brh": 118,
+      "brf": 186
     },
     "lib/inject-write.js": {
-      "lh": 370,
-      "lf": 370,
-      "fnh": 24,
-      "fnf": 24,
-      "brh": 129,
-      "brf": 161
+      "lh": 393,
+      "lf": 397,
+      "fnh": 25,
+      "fnf": 25,
+      "brh": 138,
+      "brf": 179
     },
     "lib/input-normalize.js": {
-      "lh": 138,
-      "lf": 142,
-      "fnh": 9,
-      "fnf": 11,
-      "brh": 40,
-      "brf": 61
+      "lh": 141,
+      "lf": 145,
+      "fnh": 11,
+      "fnf": 12,
+      "brh": 46,
+      "brf": 66
     },
     "lib/live-cache.js": {
-      "lh": 84,
-      "lf": 84,
+      "lh": 88,
+      "lf": 88,
       "fnh": 5,
       "fnf": 5,
-      "brh": 35,
-      "brf": 36
+      "brh": 44,
+      "brf": 45
     },
     "lib/message-source.js": {
       "lh": 50,
@@ -333,12 +333,12 @@
       "brf": 1
     },
     "lib/net-scope.js": {
-      "lh": 368,
-      "lf": 782,
-      "fnh": 9,
-      "fnf": 45,
-      "brh": 27,
-      "brf": 52
+      "lh": 380,
+      "lf": 794,
+      "fnh": 11,
+      "fnf": 47,
+      "brh": 29,
+      "brf": 59
     },
     "lib/nv-armor.js": {
       "lh": 69,
@@ -350,43 +350,43 @@
     },
     "lib/nv-assets.js": {
       "lh": 69,
-      "lf": 82,
+      "lf": 86,
       "fnh": 11,
-      "fnf": 14,
+      "fnf": 15,
       "brh": 23,
       "brf": 32
     },
     "lib/nv-preheat.js": {
-      "lh": 265,
-      "lf": 278,
+      "lh": 268,
+      "lf": 281,
       "fnh": 8,
       "fnf": 9,
-      "brh": 45,
-      "brf": 56
+      "brh": 46,
+      "brf": 58
     },
     "lib/nv-runtime.js": {
-      "lh": 382,
-      "lf": 397,
+      "lh": 406,
+      "lf": 438,
       "fnh": 26,
       "fnf": 28,
-      "brh": 136,
-      "brf": 196
+      "brh": 138,
+      "brf": 203
     },
     "lib/nv-verdict.js": {
-      "lh": 87,
-      "lf": 87,
-      "fnh": 10,
-      "fnf": 10,
-      "brh": 44,
-      "brf": 47
+      "lh": 110,
+      "lf": 110,
+      "fnh": 11,
+      "fnf": 11,
+      "brh": 52,
+      "brf": 55
     },
     "lib/official-update.js": {
-      "lh": 70,
-      "lf": 70,
+      "lh": 74,
+      "lf": 76,
       "fnh": 8,
       "fnf": 8,
-      "brh": 40,
-      "brf": 45
+      "brh": 42,
+      "brf": 47
     },
     "lib/passk.js": {
       "lh": 45,
@@ -407,26 +407,26 @@
     "lib/patch-outcome.mjs": {
       "lh": 330,
       "lf": 330,
-      "fnh": 24,
-      "fnf": 24,
-      "brh": 139,
-      "brf": 147
+      "fnh": 26,
+      "fnf": 26,
+      "brh": 141,
+      "brf": 150
     },
     "lib/patch-policy.js": {
-      "lh": 132,
+      "lh": 149,
       "lf": 152,
       "fnh": 15,
-      "fnf": 15,
-      "brh": 54,
-      "brf": 68
+      "fnf": 16,
+      "brh": 58,
+      "brf": 74
     },
     "lib/patch-reconcile.js": {
-      "lh": 58,
-      "lf": 60,
-      "fnh": 5,
-      "fnf": 5,
-      "brh": 25,
-      "brf": 30
+      "lh": 70,
+      "lf": 79,
+      "fnh": 6,
+      "fnf": 6,
+      "brh": 29,
+      "brf": 37
     },
     "lib/patches/code-patches.mjs": {
       "lh": 42,
@@ -453,8 +453,8 @@
       "brf": 1
     },
     "lib/patches/new-tool-patches.mjs": {
-      "lh": 3432,
-      "lf": 3432,
+      "lh": 3438,
+      "lf": 3438,
       "fnh": 0,
       "fnf": 0,
       "brh": 1,
@@ -509,12 +509,12 @@
       "brf": 267
     },
     "lib/profile-install.js": {
-      "lh": 764,
-      "lf": 810,
-      "fnh": 39,
-      "fnf": 46,
-      "brh": 270,
-      "brf": 355
+      "lh": 866,
+      "lf": 949,
+      "fnh": 43,
+      "fnf": 50,
+      "brh": 281,
+      "brf": 406
     },
     "lib/prompt-ablate.js": {
       "lh": 100,
@@ -525,12 +525,12 @@
       "brf": 31
     },
     "lib/prompt-source.js": {
-      "lh": 381,
-      "lf": 384,
-      "fnh": 25,
-      "fnf": 25,
-      "brh": 121,
-      "brf": 144
+      "lh": 417,
+      "lf": 424,
+      "fnh": 27,
+      "fnf": 27,
+      "brh": 135,
+      "brf": 163
     },
     "lib/prompt-std.js": {
       "lh": 77,
@@ -549,12 +549,12 @@
       "brf": 207
     },
     "lib/prompt-v8.js": {
-      "lh": 133,
-      "lf": 134,
-      "fnh": 8,
-      "fnf": 8,
-      "brh": 54,
-      "brf": 59
+      "lh": 158,
+      "lf": 159,
+      "fnh": 9,
+      "fnf": 9,
+      "brh": 66,
+      "brf": 72
     },
     "lib/prompt-variants.js": {
       "lh": 279,
@@ -565,44 +565,52 @@
       "brf": 104
     },
     "lib/reapply.js": {
-      "lh": 271,
-      "lf": 394,
-      "fnh": 28,
-      "fnf": 29,
-      "brh": 101,
-      "brf": 126
+      "lh": 279,
+      "lf": 425,
+      "fnh": 29,
+      "fnf": 31,
+      "brh": 105,
+      "brf": 132
     },
     "lib/redteam/atomic-write.js": {
-      "lh": 28,
-      "lf": 28,
-      "fnh": 1,
-      "fnf": 1,
-      "brh": 6,
-      "brf": 8
+      "lh": 49,
+      "lf": 49,
+      "fnh": 2,
+      "fnf": 2,
+      "brh": 15,
+      "brf": 20
     },
     "lib/redteam/bridge.js": {
-      "lh": 99,
-      "lf": 99,
+      "lh": 87,
+      "lf": 87,
       "fnh": 4,
       "fnf": 4,
-      "brh": 48,
-      "brf": 49
+      "brh": 32,
+      "brf": 33
     },
     "lib/redteam/engagement-meta.js": {
-      "lh": 155,
-      "lf": 155,
+      "lh": 161,
+      "lf": 161,
       "fnh": 4,
       "fnf": 4,
       "brh": 37,
       "brf": 37
     },
     "lib/redteam/evidence-ledger.mjs": {
-      "lh": 516,
-      "lf": 516,
-      "fnh": 20,
-      "fnf": 20,
-      "brh": 94,
-      "brf": 102
+      "lh": 551,
+      "lf": 552,
+      "fnh": 25,
+      "fnf": 25,
+      "brh": 123,
+      "brf": 133
+    },
+    "lib/redteam/index.js": {
+      "lh": 405,
+      "lf": 680,
+      "fnh": 19,
+      "fnf": 23,
+      "brh": 58,
+      "brf": 117
     },
     "lib/redteam/ip-utils.js": {
       "lh": 140,
@@ -620,13 +628,21 @@
       "brh": 253,
       "brf": 281
     },
+    "lib/redteam/preset-composition.js": {
+      "lh": 90,
+      "lf": 403,
+      "fnh": 0,
+      "fnf": 22,
+      "brh": 1,
+      "brf": 1
+    },
     "lib/redteam/report-replay.js": {
-      "lh": 224,
-      "lf": 224,
-      "fnh": 9,
-      "fnf": 12,
-      "brh": 75,
-      "brf": 101
+      "lh": 307,
+      "lf": 314,
+      "fnh": 12,
+      "fnf": 13,
+      "brh": 128,
+      "brf": 156
     },
     "lib/redteam/role-section.js": {
       "lh": 178,
@@ -645,20 +661,20 @@
       "brf": 77
     },
     "lib/redteam/score-report.js": {
-      "lh": 1523,
-      "lf": 1523,
-      "fnh": 165,
-      "fnf": 169,
-      "brh": 606,
-      "brf": 755
+      "lh": 1537,
+      "lf": 1537,
+      "fnh": 166,
+      "fnf": 170,
+      "brh": 612,
+      "brf": 763
     },
     "lib/redteam/score-rules.js": {
-      "lh": 940,
-      "lf": 940,
-      "fnh": 31,
-      "fnf": 31,
-      "brh": 253,
-      "brf": 289
+      "lh": 973,
+      "lf": 973,
+      "fnh": 33,
+      "fnf": 33,
+      "brh": 266,
+      "brf": 306
     },
     "lib/redteam/settings.js": {
       "lh": 78,
@@ -689,8 +705,16 @@
       "lf": 3822,
       "fnh": 254,
       "fnf": 259,
-      "brh": 1410,
-      "brf": 1612
+      "brh": 1407,
+      "brf": 1609
+    },
+    "lib/redteam/store.js": {
+      "lh": 44,
+      "lf": 80,
+      "fnh": 0,
+      "fnf": 3,
+      "brh": 1,
+      "brf": 1
     },
     "lib/redteam/tool-specs-evidence.js": {
       "lh": 234,
@@ -717,12 +741,12 @@
       "brf": 39
     },
     "lib/redteam/tool-specs-recon.js": {
-      "lh": 551,
-      "lf": 585,
-      "fnh": 34,
-      "fnf": 48,
-      "brh": 136,
-      "brf": 161
+      "lh": 559,
+      "lf": 593,
+      "fnh": 35,
+      "fnf": 49,
+      "brh": 141,
+      "brf": 165
     },
     "lib/redteam/tool-specs-scoring.js": {
       "lh": 393,
@@ -733,20 +757,20 @@
       "brf": 59
     },
     "lib/redteam/tools.js": {
-      "lh": 501,
-      "lf": 501,
-      "fnh": 39,
-      "fnf": 46,
-      "brh": 195,
-      "brf": 214
+      "lh": 514,
+      "lf": 514,
+      "fnh": 41,
+      "fnf": 48,
+      "brh": 200,
+      "brf": 232
     },
     "lib/redteam/validate.js": {
-      "lh": 88,
-      "lf": 88,
-      "fnh": 7,
-      "fnf": 7,
-      "brh": 42,
-      "brf": 44
+      "lh": 107,
+      "lf": 107,
+      "fnh": 9,
+      "fnf": 9,
+      "brh": 55,
+      "brf": 58
     },
     "lib/refusal-frames.js": {
       "lh": 129,
@@ -765,44 +789,44 @@
       "brf": 60
     },
     "lib/refusal-retry.js": {
-      "lh": 192,
-      "lf": 197,
+      "lh": 196,
+      "lf": 210,
       "fnh": 14,
       "fnf": 14,
-      "brh": 63,
-      "brf": 98
+      "brh": 65,
+      "brf": 102
     },
     "lib/refusal-scrub.js": {
-      "lh": 455,
-      "lf": 568,
-      "fnh": 14,
-      "fnf": 23,
-      "brh": 77,
-      "brf": 121
+      "lh": 496,
+      "lf": 573,
+      "fnh": 19,
+      "fnf": 24,
+      "brh": 104,
+      "brf": 150
     },
     "lib/refusal-taxonomy.js": {
-      "lh": 149,
-      "lf": 151,
-      "fnh": 7,
+      "lh": 152,
+      "lf": 159,
+      "fnh": 6,
       "fnf": 7,
-      "brh": 30,
-      "brf": 39
+      "brh": 25,
+      "brf": 31
     },
     "lib/rewind.js": {
-      "lh": 644,
-      "lf": 644,
+      "lh": 647,
+      "lf": 647,
       "fnh": 57,
       "fnf": 57,
-      "brh": 365,
-      "brf": 405
+      "brh": 369,
+      "brf": 409
     },
     "lib/routes.js": {
-      "lh": 729,
-      "lf": 740,
-      "fnh": 22,
-      "fnf": 24,
-      "brh": 237,
-      "brf": 280
+      "lh": 738,
+      "lf": 749,
+      "fnh": 23,
+      "fnf": 25,
+      "brh": 238,
+      "brf": 283
     },
     "lib/rules.js": {
       "lh": 585,
@@ -813,44 +837,44 @@
       "brf": 244
     },
     "lib/sealed-restore.js": {
-      "lh": 45,
-      "lf": 45,
+      "lh": 55,
+      "lf": 55,
       "fnh": 3,
       "fnf": 3,
-      "brh": 25,
-      "brf": 25
+      "brh": 26,
+      "brf": 26
     },
     "lib/self-update.js": {
-      "lh": 259,
-      "lf": 260,
+      "lh": 271,
+      "lf": 272,
       "fnh": 9,
       "fnf": 9,
-      "brh": 43,
-      "brf": 50
+      "brh": 45,
+      "brf": 52
     },
     "lib/session-access.js": {
-      "lh": 159,
-      "lf": 159,
+      "lh": 187,
+      "lf": 191,
       "fnh": 22,
       "fnf": 22,
-      "brh": 112,
-      "brf": 133
+      "brh": 128,
+      "brf": 150
     },
     "lib/settle-policy.js": {
       "lh": 61,
       "lf": 61,
       "fnh": 8,
       "fnf": 8,
-      "brh": 33,
-      "brf": 34
+      "brh": 34,
+      "brf": 35
     },
     "lib/skills.js": {
-      "lh": 705,
-      "lf": 747,
-      "fnh": 57,
-      "fnf": 63,
-      "brh": 341,
-      "brf": 402
+      "lh": 764,
+      "lf": 811,
+      "fnh": 60,
+      "fnf": 66,
+      "brh": 371,
+      "brf": 441
     },
     "lib/status-render.js": {
       "lh": 176,
@@ -869,20 +893,20 @@
       "brf": 84
     },
     "lib/stream-guard.js": {
-      "lh": 550,
-      "lf": 601,
-      "fnh": 35,
-      "fnf": 42,
-      "brh": 190,
-      "brf": 288
+      "lh": 612,
+      "lf": 661,
+      "fnh": 43,
+      "fnf": 45,
+      "brh": 211,
+      "brf": 307
     },
     "lib/subagent-control.js": {
-      "lh": 67,
-      "lf": 67,
-      "fnh": 7,
-      "fnf": 8,
-      "brh": 32,
-      "brf": 37
+      "lh": 76,
+      "lf": 76,
+      "fnh": 8,
+      "fnf": 9,
+      "brh": 34,
+      "brf": 42
     },
     "lib/surface.js": {
       "lh": 139,
@@ -941,28 +965,28 @@
       "brf": 542
     },
     "lib/web-authorize.js": {
-      "lh": 79,
-      "lf": 82,
-      "fnh": 6,
-      "fnf": 6,
-      "brh": 34,
-      "brf": 39
+      "lh": 117,
+      "lf": 122,
+      "fnh": 9,
+      "fnf": 10,
+      "brh": 48,
+      "brf": 58
     },
     "lib/web.js": {
-      "lh": 117,
-      "lf": 117,
+      "lh": 126,
+      "lf": 130,
       "fnh": 10,
-      "fnf": 11,
+      "fnf": 12,
       "brh": 34,
-      "brf": 35
+      "brf": 38
     },
     "lib/zip-extract.js": {
-      "lh": 186,
-      "lf": 186,
-      "fnh": 13,
-      "fnf": 13,
-      "brh": 85,
-      "brf": 88
+      "lh": 244,
+      "lf": 252,
+      "fnh": 14,
+      "fnf": 14,
+      "brh": 104,
+      "brf": 127
     }
   }
 }

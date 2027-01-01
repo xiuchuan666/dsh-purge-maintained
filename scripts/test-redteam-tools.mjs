@@ -620,3 +620,53 @@ test('evidence 系列在 store.db 缺失时如实报错，不静默返回空账�
     assert.equal(out.error_kind, 'failed', tool)
   }
 })
+
+test('redteam_agent_slot 同一毫秒连续 acquire 不撞键、不超卖名额', async () => {
+  await withRoot(async (root) => {
+    const store = baseStore({ root })
+    const { byName } = build(store)
+    const exec = nextExec()
+    const a1 = parse(await byName.redteam_agent_slot.execute({ action: 'acquire', label: 'recon' }, exec))
+    const a2 = parse(await byName.redteam_agent_slot.execute({ action: 'acquire', label: 'recon' }, exec))
+    const a3 = parse(await byName.redteam_agent_slot.execute({ action: 'acquire', label: 'recon' }, exec))
+    assert.equal(new Set([a1.slot, a2.slot, a3.slot]).size, 3, `三次占位 key 必须互不相同: ${[a1.slot, a2.slot, a3.slot]}`)
+    const st = parse(await byName.redteam_agent_slot.execute({ action: 'status' }, exec))
+    assert.equal(st.reservations.length, 3, `三次 acquire 后 reservations 必须有 3 条，实际 ${st.reservations.length}`)
+    assert.equal(st.used, 3)
+    assert.equal(st.free, Math.max(st.max - 3, 0))
+  })
+})
+
+test('subagent/end 单参数（真实宿主签名 info.parentSessionId）自动释放对应会话预留名额', async () => {
+  await withRoot(async (root) => {
+    const handlers = {}
+    const store = baseStore({ root })
+    const { byName } = build(store, {
+      effect: (fn) => fn(),
+      on: (ev, fn) => { handlers[ev] = fn; return () => {} },
+    })
+    assert.equal(typeof handlers['subagent/end'], 'function', 'apply 必须经 ctx.effect 注册 subagent/end')
+    const exec = nextExec()
+    const rootSessionId = exec.agent.session.id
+    await byName.redteam_agent_slot.execute({ action: 'acquire', label: 'a' }, exec)
+    await byName.redteam_agent_slot.execute({ action: 'acquire', label: 'b' }, exec)
+    const before = parse(await byName.redteam_agent_slot.execute({ action: 'status' }, exec))
+    assert.equal(before.free, 1)
+
+    // 宿主 dsh-subagent emitLifecycle("subagent/end", info, activation.root) 只传一个参数
+    handlers['subagent/end']({
+      runId: 'run-1', provider: 'spawn', parentSessionId: rootSessionId,
+      id: 'child-1', local: true, stopReason: 'completed',
+    })
+    const after = parse(await byName.redteam_agent_slot.execute({ action: 'status' }, exec))
+    assert.equal(after.free, 2, `子智能体结束后 free 应从 1 回到 2，实际 ${after.free}`)
+
+    // 其它主会话的 subagent/end 不得误释放本会话预留
+    handlers['subagent/end']({
+      runId: 'run-other', provider: 'spawn', parentSessionId: 'some-other-root-session',
+      id: 'child-other', local: true, stopReason: 'completed',
+    })
+    const untouched = parse(await byName.redteam_agent_slot.execute({ action: 'status' }, exec))
+    assert.equal(untouched.free, 2)
+  })
+})

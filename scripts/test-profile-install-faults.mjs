@@ -363,7 +363,8 @@ test("备份目录不可写：安装中止、profile 零改动、journal 落 fai
   assert.match(result.error, /模拟备份目录创建失败/);
   assert.deepEqual(snapshot(bag.profile.profileDir), before);
   assert.equal(loadJournal(bag.home).state, "failed");
-  assert.equal(pendingJournal(bag.home), null);
+  // H-11：failed 未回滚也属未收尾，必须能被再次拦住/回滚（不能再当"无记录"）。
+  assert.equal(pendingJournal(bag.home)?.state, "failed");
 });
 
 // ── 4. journal pending 与 --force ───────────────────────────────────────────

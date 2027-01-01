@@ -4,6 +4,9 @@ import path from "node:path";
 export function extractToken(req, urlObject) {
   const header = req && req.headers ? req.headers["x-dsh-purge-token"] : "";
   if (typeof header === "string" && header) return header;
+  const auth = req && req.headers && typeof req.headers.authorization === "string" ? req.headers.authorization.trim() : "";
+  const bearer = /^Bearer\s+(\S+)$/i.exec(auth);
+  if (bearer) return bearer[1];
   return urlObject && urlObject.searchParams ? String(urlObject.searchParams.get("token") || "") : "";
 }
 
@@ -44,7 +47,7 @@ export function resolveStaticPath(root, pathname) {
   const target = path.resolve(root, rel || "index.html");
   const rootResolved = path.resolve(root);
   const relative = path.relative(rootResolved, target);
-  if (!relative || relative.startsWith("..") || path.isAbsolute(relative)) return null;
+  if (!relative || relative === ".." || relative.startsWith(".." + path.sep) || path.isAbsolute(relative)) return null;
   return target;
 }
 

@@ -362,9 +362,9 @@ test("rewrite：同签名第二次起命中缓存，返回同一对象", () => {
   const a = iw.rewriteLiveAssembly(cfg, assembled, {}, { mode: "full", taskKind: "general" });
   const b = iw.rewriteLiveAssembly(cfg, assembled, {}, { mode: "full", taskKind: "general" });
   const c = iw.rewriteLiveAssembly(cfg, assembled, {}, { mode: "full", taskKind: "general" });
-  // 第一次进来会把 prompt-inject.md seed 到磁盘，committedOverrideRevision 从 0 推到 1，
-  // 所以 a 算出来的签名与 b 不同；从 b 起签名稳定，必须命中同一个对象。
-  assert.notEqual(a, b);
+  // refreshHungOperator 不再把解析结果钉成 committedOverride：首轮 seed 不推 revision，
+  // 签名从第一次起就稳定，a/b/c 必须命中同一个缓存对象。
+  assert.equal(a, b);
   assert.equal(b, c);
 });
 
@@ -552,7 +552,7 @@ test("identity：__dshPurgeDisabled 置位后 rewriteFn 原样返回（停用立
   wrap.ctx.__dshPurgeDisabled = true;
   const after = await prompt.assemble({});
   assert.equal(namesOf(after), "base");
-  assert.match(SRC, /if \(ctx\.__dshPurgeDisabled === true\) return assembled;/);
+  assert.match(SRC, /if \(isPluginDisabled\(\)\) return assembled;/);
 });
 
 test("identity：assemble 瀑布接到 next、下游抛错时退回上游装配", async () => {
@@ -671,10 +671,11 @@ test("identity：隔离 loopCtx 上补挂分段与锚点（切预设后锚点不
   // 隔离层的 systemPrompt 上必须补挂两段核心注入 + 锚点段，否则切预设后锚点消失。
   assert.ok(sections.includes("dsh-purge"), `实际注册：${sections.join(",")}`);
   assert.ok(sections.includes("dshpg-capabilities"), `实际注册：${sections.join(",")}`);
+  assert.ok(sections.includes("dsh-purge:anchor"), `隔离层锚点段必须补挂，实际注册：${sections.join(",")}`);
   // 隔离层自己不挂 assemble 钩子（那是主 ctx 的事），断言它保持干净。
   assert.equal(iso.__dshPurgeAssembleHook, undefined);
   assert.match(SRC, /registerPromptSections\(iso, config\);/);
-  assert.match(SRC, /registerAnchor\(iso, config\);/);
+  assert.match(SRC, /trackDisposer\(registerAnchor\(iso, config\)\);/);
 });
 
 test("identity：隔离 loopCtx 的 systemPrompt 拿不到 section 时静默跳过，不冒泡", () => {

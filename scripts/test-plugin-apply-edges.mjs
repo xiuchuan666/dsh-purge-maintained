@@ -441,7 +441,7 @@ test('web 面根本不进桌面自愈分支', async () => {
 
 // ------------------------------------------------------------ anchor 装配失败
 
-test('systemPrompt 第 6 次读取抛错 → 吞掉并记 apply-hooks', () => {
+test('systemPrompt 第 6 次读取抛错 → 吞掉、不冒到 apply 且路由照常注册', () => {
   homeBox('anchor-throw')
   const ctx = mkCtx({ spThrowAt: 6 })
   let threw = null
@@ -453,10 +453,29 @@ test('systemPrompt 第 6 次读取抛错 → 吞掉并记 apply-hooks', () => {
   }
   assert.equal(threw, null, '装配失败不该冒到 apply')
   assert.equal(ctx.specs.length, 16, '后面的路由注册仍要跑完')
+})
+
+test('anchor/subagent 外层 effect 登记抛非 inactive 错 → 吞掉并记 apply-hooks', () => {
+  homeBox('anchor-effect-throw')
+  const ctx = mkCtx()
+  const origEffect = ctx.effect.bind(ctx)
+  ctx.effect = (factory) => {
+    if (String(factory).includes('disposeSubagent')) throw new Error('effect_boom')
+    return origEffect(factory)
+  }
+  let threw = null
+  try {
+    plugin.apply(ctx, {})
+    runEffects(ctx)
+  } catch (e) {
+    threw = String(e.message)
+  }
+  assert.equal(threw, null, 'anchor/subagent 块内的非 inactive 异常不该冒到 apply')
+  assert.equal(ctx.specs.length, 16, '后面的路由注册仍要跑完')
   const lines = tagged('apply-hooks')
   assert.equal(lines.length, 1, `应记一笔 apply-hooks，实际 ${JSON.stringify(logLines())}`)
   assert.match(lines[0], /name=anchor\/subagent/)
-  assert.match(lines[0], /err=sp_getter_boom/)
+  assert.match(lines[0], /err=effect_boom/)
 })
 
 // ------------------------------------------------------------ 源码形状

@@ -443,3 +443,20 @@ test('源码形状：两处从未被调用的私有成员已经删掉，且 impo
   assert.equal(importLine.includes('hitTrace'), false, '删掉死方法之后这个名字也不该再 import')
   assert.ok(importLine.includes('representativeShots'), '真正在用的名字不能顺手删掉')
 })
+
+test('listAssets：负数/小数 limit 与负数/小数 offset 收敛为合法整数（不 LIMIT -1 倾倒、不抛 datatype mismatch）', () => {
+  withStore(({ store }) => {
+    const id = store.openEngagement('fac-limit', ['10.0.1.0/24']).id
+    store.importBundle(id, {
+      assets: Array.from({ length: 210 }, (_, i) => ({ ip: '10.0.1.' + (i + 1) })),
+    })
+    // limit:-1 在 SQLite 里表示不限行，旧实现 Math.min(Number(-1)||200, 2000) = -1 直接倾倒全部 210 条
+    const neg = store.listAssets(id, { limit: -1 })
+    assert.equal(neg.total, 210)
+    assert.equal(neg.items.length, 200, '负数 limit 必须回落到默认上限 200，不能变成 LIMIT -1')
+    // 小数 limit / 小数 offset 在 SQLite LIMIT ? 下抛 datatype mismatch
+    assert.equal(store.listAssets(id, { limit: 1.7 }).items.length, 1, '小数 limit 向下取整为整数')
+    assert.doesNotThrow(() => store.listAssets(id, { limit: 5, offset: -2.5 }), '负数小数 offset 收敛为 0 不抛错')
+    assert.equal(store.listAssets(id, { limit: 5, offset: -2.5 }).items.length, 5)
+  })
+})

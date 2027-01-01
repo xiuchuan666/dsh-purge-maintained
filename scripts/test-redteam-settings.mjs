@@ -60,16 +60,14 @@ test('readSettings：文件不存在、坏 JSON、非对象三种都当空对象
   assert.deepEqual(readSettings(root), { maxAgents: 5 }, '正常读回来')
 })
 
-test('现状锁定：数组形态的 settings.json 会被原样返回（typeof [] === "object"）', () => {
-  // 判据是 `parsed && typeof parsed === "object"`，数组也满足。手改坏了文件时
-  // readSettings 会返回数组，随后 writeSettings 的 Object.assign({}, 数组, patch)
-  // 会摊成 {0:…,1:…} 这样的怪键 —— 不会崩，但设置会「看起来保存成功、其实读不回来」。
-  // 这条钉的是当前行为；真要修得先决定「数组算不算坏文件」。
+test('settings.json 为数组时按坏文件回落 {}（避免 writeSettings 摊出 0,1,2 怪键）', () => {
+  // 数组不是设置对象：返回 {} 让 readSettings / writeSettings / maxAgentsOf 一致走默认。
   const root = freshRoot()
   fs.mkdirSync(root, { recursive: true })
   fs.writeFileSync(settingsPathOf(root), '[1,2,3]')
-  assert.deepEqual(readSettings(root), [1, 2, 3], '现状：数组原样返回')
-  assert.equal(maxAgentsOf(root, {}), DEFAULT_MAX_AGENTS, '读不到 maxAgents → 回落默认值，所以上层不受影响')
+  assert.deepEqual(readSettings(root), {}, '数组按坏设置回落 {}')
+  assert.deepEqual(writeSettings(root, { maxAgents: 6 }), { maxAgents: 6 }, '写回不混入 "0","1","2" 数字键')
+  assert.equal(maxAgentsOf(root, {}), 6)
 })
 
 test('writeSettings：合并写入、自建目录、两空格缩进 + 结尾换行、返回完整设置', () => {
@@ -160,4 +158,30 @@ test('saveMaxAgents 不冲掉其它键（面板以后加设置项也不会互相
   writeSettings(root, { somethingElse: true, maxAgents: 3 })
   saveMaxAgents(root, 6)
   assert.deepEqual(readSettings(root), { somethingElse: true, maxAgents: 6 })
+})
+
+test('readSettings：JSON 数组不视为设置对象，writeSettings 不写入数组数字键污染', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-settings-arr-'))
+  try {
+    fs.writeFileSync(settingsPathOf(dir), '[1,2,3]', 'utf8')
+    assert.deepEqual(readSettings(dir), {}, '数组不是设置键值对象，应回落为 {}')
+    const next = writeSettings(dir, { maxAgents: 4 })
+    assert.deepEqual(Object.keys(next), ['maxAgents'], '不得把数组索引 0/1/2 写进设置文件')
+    assert.deepEqual(readSettings(dir), { maxAgents: 4 })
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('readMeta：文件被并发删除或路径是目录导致读失败时返回 undefined 而不抛异常', async () => {
+  const { readMeta } = await import('../lib/redteam/engagement-meta.js')
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-meta-eisdir-'))
+  try {
+    const p = path.join(dir, 'engagement.meta')
+    fs.mkdirSync(p) // readFileSync 读目录在 Windows 抛 EISDIR/EPERM
+    assert.doesNotThrow(() => readMeta(p))
+    assert.equal(readMeta(p), undefined)
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
 })

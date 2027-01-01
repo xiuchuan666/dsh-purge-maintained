@@ -12,10 +12,14 @@ import { readJsonBody, sendJson, atomicWriteJson, readJsonFile } from "../util.j
 import { PROBES, buildProfile, STRATEGY_MATRIX } from "../../../lib/model-profile.js";
 
 function safeName(model) {
-  return String(model || "unknown")
+  const cleaned = String(model || "unknown")
     .replace(/[\\/:*?"<>|]/g, "_")
     .replace(/\s+/g, "-")
+    .replace(/[. ]+$/g, "")
     .slice(0, 80);
+  if (!cleaned || cleaned === "." || cleaned === "..") return "unknown";
+  // Windows 保留设备名（NUL.json / CON.json）写入会打到设备上而不是普通文件。
+  return /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(cleaned) ? `_${cleaned}` : cleaned;
 }
 
 export function registerProfileRoutes(router, ctx) {

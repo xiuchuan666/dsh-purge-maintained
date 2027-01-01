@@ -65,8 +65,12 @@ function sanitizeConfig(input) {
 function noopLog() {}
 
 function normalizeLogger(log) {
-  if (typeof log === "function") return log;
-  if (log && typeof log.log === "function") return (level, text) => log.log(level, text);
+  if (typeof log === "function") {
+    return (level, text) => { try { log(level, text); } catch { /* 外部 logger 异常不能打断判定 */ } };
+  }
+  if (log && typeof log.log === "function") {
+    return (level, text) => { try { log.log(level, text); } catch { /* 同上 */ } };
+  }
   return noopLog;
 }
 
@@ -107,8 +111,7 @@ export function createRefusal(deps = {}) {
 
   /** 合并默认配置 + 单次调用覆盖，得到统一 options。 */
   function options(override) {
-    const merged = { ...config, ...pickConfig(override) };
-    return { ...merged, patterns };
+    return sanitizeConfig({ ...config, ...pickConfig(override) });
   }
 
   function detectRefusals(messages, override) {

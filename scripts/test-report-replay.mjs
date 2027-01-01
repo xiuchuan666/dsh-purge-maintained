@@ -5,7 +5,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { parseTarget, commandKind, parseCurl, buildHttpRequest } from "../lib/redteam/report-replay.js";
+import { parseTarget, commandKind, parseCurl, buildHttpRequest, buildCurlCommand } from "../lib/redteam/report-replay.js";
 
 test("带协议的 IPv6 带端口：方括号剥掉，端口单独取", () => {
   assert.deepEqual(parseTarget("http://[::1]:8080/x"), {
@@ -59,4 +59,37 @@ test("curl 解析抽不出 URL 就返回 null，不做猜测", () => {
   const one = parseCurl("curl -X POST http://x/api -d 'a=1'");
   assert.equal(one.url, "http://x/api");
   assert.equal(one.method, "POST");
+});
+
+test("parseTarget 保留 query 丢掉 fragment 并剥掉 authority 里的 userinfo", () => {
+  const t = parseTarget("http://user:pass@example.com:8080/api?a=1&b=2#frag");
+  assert.equal(t.host, "example.com");
+  assert.equal(t.port, 8080);
+  assert.equal(t.path, "/api?a=1&b=2");
+  assert.equal(t.authority, "example.com:8080");
+  assert.equal(parseTarget("http://h:8080?x=1").path, "/?x=1");
+  const req = buildHttpRequest({ url: "http://example.com/api?token=abc#sec" });
+  assert.ok(req.startsWith("GET /api?token=abc HTTP/1.1\r\nHost: example.com\r\n"), req);
+  assert.ok(!req.includes("#sec"));
+  const c = buildCurlCommand({ url: "http://example.com/api?token=abc#sec" });
+  assert.ok(c.includes("http://example.com/api?token=abc"), "合成 curl 不能丢 query: " + c);
+  assert.ok(!c.includes("#sec"));
+});
+
+test("parseCurl 不被 -x 代理或 Header 里的 URL 骗走目标与方法，认无引号 header 与 --url", () => {
+  const viaProxy = parseCurl("curl -x http://proxy:8080 http://real/api");
+  assert.equal(viaProxy.url, "http://real/api");
+  assert.equal(viaProxy.method, "GET");
+  const withReferer = parseCurl("curl -H 'Referer: http://ref.example/page' http://real/api");
+  assert.equal(withReferer.url, "http://real/api");
+  const unquoted = parseCurl("curl -H Content-Type:application/json -X POST http://real/api -d a=1");
+  assert.equal(unquoted.url, "http://real/api");
+  assert.equal(unquoted.method, "POST");
+  assert.deepEqual(unquoted.headers, ["Content-Type:application/json"]);
+  assert.equal(unquoted.data, "a=1");
+  const longFlag = parseCurl("curl -kL --url http://real/api --request PUT");
+  assert.equal(longFlag.url, "http://real/api");
+  assert.equal(longFlag.method, "PUT");
+  assert.equal(longFlag.insecure, true);
+  assert.equal(longFlag.followRedirect, true);
 });

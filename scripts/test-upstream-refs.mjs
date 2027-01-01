@@ -38,7 +38,6 @@ const PATTERNS = [
 const ALLOW = new Map([
   ['NOTICE', 'Apache-2.0 第 4(d) 条要求保留原始署名与来源，删掉即违反许可'],
   ['LICENSE-COMMERCIAL.md', '记录上游商业授权口径与历史渠道，属于法律文件而非代码'],
-  ['README.md', '署名章节必须保留原作者标识'],
   ['release-notes.md', '历史发布说明，按版本归档不再改动'],
   ['lib/update.js', '注释说明上游已删库；代码行是否干净由 test-update-source.mjs 单独断言'],
   [SELF, '本测试自身要写出被禁的模式'],

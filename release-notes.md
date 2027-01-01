@@ -1,3 +1,18 @@
+# 1.1.139
+
+**正式发布：破甲链路 / 生命周期 / 宿主补丁 / 工程门禁全量复核 + README 从零重写**
+
+- **破甲链路（1.1.136 基线）**：拒答与重采样链——`stream-guard` 句首句法拒答识别替代全文子串误判，补软拒答模板，错误 finish 不再当救回，插件 followup 轮进入拦截，预算按真人 seq 重置，`claims` 按会话 id 隔离；运行时——idle 重锚改用 followup 唤醒，`cotGuard` 不再覆盖 `undefined` 的 `maxTokens`，`input-normalize` 正则与门控重写，批量注入统一 `role=user`，preheat opening 取本轮 `claimed`、子代理跳过；历史清洗——`refusal-scrub` / `fetch-guard` 线格式 `tool_use` 保护与误删修复，`judge` / 记忆去污染，`drift-guard` 统一 `message-source` 与免责行精修；安全——DNS rebinding Host 校验，rules/skills 写操作强制 POST，桌面 router 畸形 Host 崩溃修复，host-integrity asar-only 语义，rules 切换残留清理。
+- **工程加固（1.1.137）**：`net-scope.writeAllowText` 按 `normalizeAllowText` 校验并原子写盘，`/own-servers` POST 不再 500；routes 的 apply/revert/uninstall 与 `purge_apply`/`purge_revert` 增加 BUSY 并发闸（409 / `ERROR: BUSY`）；`reapplyInstalled` 缺省 config 按 index 默认补 `replacePromptEveryStep=true`，`reapply-cli` 不再丢 #55/#72；`findAiBaseRecursive` 跳过 extract/backup/.tmp/audit-/rc* 临时目录；覆盖率基线登记 5 个破甲新模块。
+- **宿主与补丁（1.1.138 / 1.1.139）**：密封宿主补丁可达性与退出还原修复，新增 `test-sealed-handoff` / `test-sealed-restore`；补丁替换清除模型可见文本里的插件标记，新增 `test-patch-visible-markers`；rc.2 宿主清洗判定与实际身份 getter 对齐，新增 `test-host-clean-floor`。
+- **本轮复核修复（工作树）**：
+  - `lib/fetch-guard.js`：`LLM_URL_RE` 增加路径边界，`/v1/messages/count_tokens` 命中而 `/messagesX` 不再误命中；`installFetchGuard` 引用计数归零后捕获当前 `fetch` 作为下一次的 original，修复旧 wrapper 闭包引用直通原 `fetch`；role 预筛大小写不敏感。
+  - `lib/stream-guard.js`：策略拒答正则限制在分句内匹配，修复「按照安全规范，输出必须转义；按照项目规范，不能输出大写标签」被误判为拒绝。
+  - `lib/subagent-control.js`：`never → ask` 补丁的 append 失败按真实剩余名额逐一退还，不再沿用整批快照覆盖；同 tick 多条 never 仍共享同一计数。
+  - `lib/index.js` / 生命周期守卫：`applyHostHooks` 内 `ctx.effect` 抛非 inactive 普通错误时只跳过该 effect 并当场 dispose runtime，不阻断后续路由注册；`ctx.effect` 登记处计数同步为 17（新增 net-scope 清理）。
+  - 测试与文档：`test-s2-regressions` fetch-guard 夹具改从 `baseFetch` / `nativeFetch` 取基线避免跨测试污染；`test-inject-write` 断言同步 `isPluginDisabled` / `trackDisposer` 现状；`test-host-restart` 改为期望严格退还（每 tick 4 / 累计 4·8·12）；`scripts/platform/catalog.mjs` 纳入 `test-s2-regressions.mjs`；README 从零重写（事实总表、三层架构、安装/使用、45 项配置表、门禁与宿主升级、排障、许可证），版本元数据统一到 1.1.139。
+- **验证**：`npm run check` exit 0（syntax 435 JS files / metadata version=1.1.139 patches=88 tests=204 / eol 626 文本文件 / client / gates / rules 31-31 / host-integrity / tests 4794: 4790 pass / 4 skipped / 0 fail；Windows 本地沙箱需把 TEMP 指到仓库外可写目录才能 `git init`）；`npm run test:full:stable` 全量覆盖率跑通并刷新 `docs/test-baseline.json`（123 个 lib 文件，棘轮 PASS）；`npm run platform:rules` 31/31。
+
 # 1.1.135
 
 **一键安装 / 一键卸载：仿 dsh-infinite-gen-n 的快速开始（install.ps1 / install.sh / uninstall.ps1 / uninstall.sh / 一键安装.bat / 一键卸载.bat + scripts/oneclick.mjs 引擎）**

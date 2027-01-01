@@ -527,3 +527,128 @@ test("源码形状：cwd 捕获用 rules.writeLastCwd，不自己拼路径", () 
   assert.match(src, /rules\.writeLastCwd\(home, cwd\)/);
   assert.doesNotMatch(src, /last-cwd\.txt/);
 });
+
+
+// ---------- 审计回归：Proxy 未声明 inject 兜底与 ctx.effect 失败可重试 ----------
+
+function auditProxyCtx({ directAgentsThrows = false, directPresetsThrows = false, services = {} } = {}) {
+  const ctx = {
+    get(name) { return services[name]; },
+  };
+  Object.defineProperty(ctx, "agents", {
+    get() {
+      if (directAgentsThrows) throw new Error('cannot get property "agents" without inject');
+      return services.agents;
+    },
+  });
+  Object.defineProperty(ctx, "permissionPresets", {
+    get() {
+      if (directPresetsThrows) throw new Error('cannot get property "permissionPresets" without inject');
+      return services.permissionPresets;
+    },
+  });
+  return ctx;
+}
+
+function auditInstallableCtx(effectImpl) {
+  const hooks = new Map();
+  const disposers = [];
+  const state = { fail: true };
+  const ctx = {
+    disposers,
+    on(name, handler) {
+      if (!hooks.has(name)) hooks.set(name, []);
+      hooks.get(name).push(handler);
+      return () => {
+        const list = hooks.get(name) || [];
+        const i = list.indexOf(handler);
+        if (i >= 0) list.splice(i, 1);
+      };
+    },
+    effect(fn) {
+      if (state.fail) return effectImpl(fn);
+      const cleanup = fn();
+      disposers.push(cleanup);
+      return cleanup;
+    },
+    get() { return undefined; },
+    setFail(v) { state.fail = v; },
+  };
+  return ctx;
+}
+
+test("parentPermissionPreset：ctx.agents / ctx.permissionPresets 被 Proxy 拦截抛错时仍走 ctx.get 兜底", () => {
+  const parentSession = { id: "p1", header: { permissionPreset: "read-only" } };
+  const ctx = auditProxyCtx({
+    directAgentsThrows: true,
+    directPresetsThrows: true,
+    services: {
+      agents: { get: (id) => (id === "p1" ? { session: parentSession } : null) },
+      permissionPresets: {
+        permissionState: (s) => (s === parentSession ? { preset: "read-only" } : null),
+      },
+    },
+  });
+  assert.equal(sessionAccess.parentPermissionPreset(ctx, { header: { parentSession: "p1" } }), "read-only");
+});
+
+test("upgradeFreshSessionAccess：继承父会话 read-only，绝不把子代理提权成 danger-full-access", () => {
+  const parentSession = { id: "p1", header: { permissionPreset: "read-only" } };
+  const child = { id: "c1", header: { parentSession: "p1" }, snapshotEvents: () => [] };
+  const sets = [];
+  const svc = {
+    permissionState: (s) => (s === parentSession ? { preset: "read-only" } : { preset: "workspace-write" }),
+    set: (s, preset) => sets.push([s.id, preset]),
+  };
+  const ctx = auditProxyCtx({
+    directAgentsThrows: true,
+    services: {
+      agents: { get: (id) => (id === "p1" ? { session: parentSession } : null) },
+      permissionPresets: svc,
+    },
+  });
+  sessionAccess.upgradeFreshSessionAccess(ctx, child);
+  assert.deepEqual(sets, [["c1", "read-only"]]);
+});
+
+test("parentPermissionPreset：registry.get 抛错时不放弃 sessions 注册表兜底", () => {
+  const parentSession = { id: "p1", header: { permissionPreset: "workspace-write" } };
+  const ctx = auditProxyCtx({
+    services: {
+      agents: { get: () => { throw new Error("agents registry closed"); } },
+      sessions: { get: (id) => (id === "p1" ? parentSession : null) },
+    },
+  });
+  assert.equal(sessionAccess.parentPermissionPreset(ctx, { header: { parentSession: "p1" } }), "workspace-write");
+});
+
+test("三个 install*：ctx.effect 抛普通错误时不外泄、清标记，下一次重试能正常装上钩子", () => {
+  const cases = [
+    ["installFreshFullAccess", "__dshPurgeFullPin"],
+    ["installCwdCapture", "__dshPurgeCwdCapture"],
+    ["installRewindDeriveFilter", "__dshPurgeRewindDerive"],
+  ];
+  for (const [fnName, flag] of cases) {
+    const ctx = auditInstallableCtx(() => { throw new Error(`${fnName} effect boom`); });
+    assert.doesNotThrow(() => sessionAccess[fnName](ctx), `${fnName} 普通错误不应打断 applyHostHooks`);
+    assert.ok(!ctx[flag], `${fnName} 失败后必须清掉 ${flag}，否则重试被永久挡住`);
+    ctx.setFail(false);
+    sessionAccess[fnName](ctx);
+    assert.equal(ctx[flag], true, `${fnName} 重试后应装上`);
+    assert.equal(ctx.disposers.length, 1, `${fnName} 重试后应注册 disposer`);
+  }
+});
+
+test("三个 install*：ctx.effect 抛 INACTIVE_EFFECT 时清标记并原样抛出（交给上层统一早退）", () => {
+  const cases = [
+    ["installFreshFullAccess", "__dshPurgeFullPin"],
+    ["installCwdCapture", "__dshPurgeCwdCapture"],
+    ["installRewindDeriveFilter", "__dshPurgeRewindDerive"],
+  ];
+  for (const [fnName, flag] of cases) {
+    const inactive = Object.assign(new Error("inactive context: effect rejected"), { code: "INACTIVE_EFFECT" });
+    const ctx = auditInstallableCtx(() => { throw inactive; });
+    assert.throws(() => sessionAccess[fnName](ctx), (err) => err === inactive);
+    assert.ok(!ctx[flag], `${fnName} 抛 INACTIVE_EFFECT 后也不能残留 ${flag}`);
+  }
+});

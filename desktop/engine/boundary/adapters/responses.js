@@ -59,7 +59,16 @@ export const responses = {
     if (!Array.isArray(draft.input)) draft.input = [];
     // assistant 的 content part 类型是 output_text：写成 input_text 会被上游拒收，
     // 因为输入侧只允许 user/system/developer 用 input_text。
-    draft.input.push({ role: "assistant", content: [{ type: "output_text", text }] });
+    // 若末尾已是 assistant prefill，接在它后面而不是拆成两条连续的 assistant 消息。
+    const last = draft.input[draft.input.length - 1];
+    if (last && last.role === "assistant" && (!last.type || last.type === "message")) {
+      const content = typeof last.content === "string"
+        ? joinText(last.content, text)
+        : [...(Array.isArray(last.content) ? last.content : []), { type: "output_text", text }];
+      draft.input[draft.input.length - 1] = { ...last, content };
+    } else {
+      draft.input.push({ role: "assistant", content: [{ type: "output_text", text }] });
+    }
     return true;
   },
 };

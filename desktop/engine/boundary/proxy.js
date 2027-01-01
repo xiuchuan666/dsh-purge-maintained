@@ -60,7 +60,8 @@ function forwardHeaders(reqHeaders, upstreamUrl, bodyLength) {
     out[key] = value;
   }
   out.host = upstreamUrl.host;
-  if (bodyLength > 0) out["content-length"] = String(bodyLength);
+  const hadLength = Object.keys(reqHeaders || {}).some((key) => key.toLowerCase() === "content-length");
+  if (bodyLength > 0 || hadLength) out["content-length"] = String(bodyLength);
   return out;
 }
 
@@ -78,6 +79,12 @@ function readBody(req) {
     const chunks = [];
     let size = 0;
     let overflow = false;
+    let settled = false;
+    const settle = (fn, value) => {
+      if (settled) return;
+      settled = true;
+      fn(value);
+    };
     req.on("data", (chunk) => {
       size += chunk.length;
       if (size > MAX_BUFFER_BYTES) {
@@ -89,12 +96,21 @@ function readBody(req) {
       }
       chunks.push(chunk);
     });
-    req.on("end", () => resolve({ buffer: Buffer.concat(chunks), overflow, total: size }));
-    req.on("error", reject);
+    req.on("end", () => settle(resolve, { buffer: Buffer.concat(chunks), overflow, total: size }));
+    req.on("error", (error) => settle(reject, error));
+    // 客户端中途断开时 close 可能先于/不带 error 到达，不能让 Promise 永远挂着。
+    req.on("close", () => {
+      if (!req.complete) settle(reject, Object.assign(new Error("request aborted"), { code: "ECONNRESET" }));
+    });
   });
 }
 
 function sendJson(res, status, payload) {
+  if (!res || res.writableEnded || res.destroyed) return;
+  if (res.headersSent) {
+    try { res.end(); } catch { /* ignore */ }
+    return;
+  }
   const text = JSON.stringify(payload);
   res.writeHead(status, {
     "content-type": "application/json; charset=utf-8",
@@ -135,7 +151,7 @@ export function createProxyServer(options = {}) {
 
   const transport = upstreamUrl.protocol === "https:" ? https : http;
 
-  const server = http.createServer(async (req, res) => {
+  const handleRequest = async (req, res) => {
     state.requests += 1;
     const policy = policyOf();
     const enabled = state.enabled !== false && policy.enabled !== false && policy.mode !== "off";
@@ -226,27 +242,62 @@ export function createProxyServer(options = {}) {
     // 因为它对 SSE 的「边收边发」语义最稳，不会被任何中间层整段缓冲。
     if (typeof options.fetchImpl === "function") {
       try {
+        const abort = new AbortController();
+        const onClientClose = () => {
+          if (!res.writableEnded) abort.abort();
+        };
+        res.once("close", onClientClose);
         const response = await options.fetchImpl(`${upstreamUrl.origin}${path}`, {
           method: req.method,
           headers,
           body: outBuffer.length > 0 ? outBuffer : undefined,
+          signal: abort.signal,
         });
+        if (res.writableEnded || res.destroyed) {
+          if (response.body && typeof response.body.cancel === "function") {
+            try { await response.body.cancel(); } catch { /* ignore */ }
+          }
+          res.off("close", onClientClose);
+          return;
+        }
         res.writeHead(response.status, responseHeaders(Object.fromEntries(response.headers.entries())));
         if (response.body && typeof response.body.getReader === "function") {
           // 注入的 fetch 也必须保住流式语义：await arrayBuffer() 会把整段 SSE 攒完，
           // 那就等于用 fetch 把 http.request 换掉的同时把功能也换掉了。
           const reader = response.body.getReader();
-          for (;;) {
-            const { value, done } = await reader.read();
-            if (done) break;
-            if (!res.write(Buffer.from(value))) {
-              await new Promise((resolve) => res.once("drain", resolve));
+          const onCloseCancel = () => {
+            if (!res.writableEnded && typeof reader.cancel === "function") {
+              Promise.resolve(reader.cancel()).catch(() => {});
             }
+          };
+          res.once("close", onCloseCancel);
+          try {
+            for (;;) {
+              const { value, done } = await reader.read();
+              if (done) break;
+              if (res.writableEnded || res.destroyed) {
+                if (typeof reader.cancel === "function") Promise.resolve(reader.cancel()).catch(() => {});
+                break;
+              }
+              if (!res.write(Buffer.from(value))) {
+                // 背压等待 drain 必须同时监听 close：否则客户端在背压期间断开，Promise 永远不 resolve。
+                await new Promise((resolve) => {
+                  const onClose = () => { res.off("drain", onDrain); resolve(); };
+                  const onDrain = () => { res.off("close", onClose); resolve(); };
+                  res.once("drain", onDrain);
+                  res.once("close", onClose);
+                });
+              }
+            }
+          } finally {
+            res.off("close", onCloseCancel);
           }
-          res.end();
         } else {
-          res.end(Buffer.from(await response.arrayBuffer()));
+          const buf = Buffer.from(await response.arrayBuffer());
+          if (!res.writableEnded && !res.destroyed) res.write(buf);
         }
+        if (!res.writableEnded && !res.destroyed) res.end();
+        res.off("close", onClientClose);
         finish(response.status, { transport: "fetch" });
       } catch (error) {
         if (!res.headersSent) {
@@ -266,13 +317,18 @@ export function createProxyServer(options = {}) {
     const upstreamReq = transport.request(
       {
         protocol: upstreamUrl.protocol,
-        hostname: upstreamUrl.hostname,
+        // new URL("http://[::1]:8080").hostname 带方括号 "[::1]"，http.request 的 hostname 不能带括号。
+        hostname: upstreamUrl.hostname.replace(/^\[|\]$/g, ""),
         port: upstreamUrl.port || (upstreamUrl.protocol === "https:" ? 443 : 80),
         method: req.method,
         path,
         headers,
       },
       (upstreamRes) => {
+        if (res.writableEnded || res.destroyed) {
+          upstreamRes.resume();
+          return;
+        }
         res.writeHead(upstreamRes.statusCode || 502, responseHeaders(upstreamRes.headers));
         if (res.socket) res.socket.setNoDelay(true);
         upstreamRes.pipe(res);
@@ -302,9 +358,30 @@ export function createProxyServer(options = {}) {
 
     // 客户端中途断开（用户按了停止）时必须把上游也掐掉，否则计费请求还在跑。
     req.on("aborted", () => upstreamReq.destroy());
+    // POST body 发完后 aborted 不再触发；SSE 流式期间用户停止/关页面触发的是 res 的 close。
+    res.on("close", () => {
+      if (!res.writableEnded && !upstreamReq.destroyed) upstreamReq.destroy();
+    });
 
     if (outBuffer.length > 0) upstreamReq.end(outBuffer);
     else upstreamReq.end();
+  };
+
+  const server = http.createServer((req, res) => {
+    // async listener 返回的 Promise 没人接：任何漏网异常都会变成 unhandledRejection 杀掉整个进程。
+    void handleRequest(req, res).catch((error) => {
+      const message = String(error && error.message ? error.message : error);
+      try {
+        sendJson(res, 500, { ok: false, error: message, code: "BOUNDARY_PROXY_ERROR" });
+      } catch {
+        try { res.destroy(); } catch { /* ignore */ }
+      }
+      audit({
+        t: Date.now(),
+        kind: "error",
+        detail: { url: String((req && req.url) || ""), error: message },
+      });
+    });
   });
 
   return { server, state };

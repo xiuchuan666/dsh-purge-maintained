@@ -13,12 +13,16 @@
 // 必须是 UPDATE 而不是插第二条，否则面板上会堆满重复项。
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import fs, { mkdtempSync, rmSync } from 'node:fs'
+import os, { tmpdir } from 'node:os'
+import { syncBuiltinESMExports } from 'node:module'
 import { join } from 'node:path'
 import { RedteamStore, targetKey } from '../lib/redteam/store-core.js'
 import { WEBSHELL_STATUSES, normalizeShellStatus, normalizeShellType } from '../lib/redteam/validate.js'
 import { TUNNEL_ENTRY_KINDS, tunnelIsLegit } from '../lib/redteam/score-rules.js'
+import { atomicWriteFileSync } from '../lib/redteam/atomic-write.js'
+import { readMeta, writeMeta } from '../lib/redteam/engagement-meta.js'
+import { installPreset, packagePaths } from '../lib/redteam/index.js'
 
 /**
  * 开一个临时靶标库跑 fn。
@@ -461,3 +465,214 @@ test('assessAsset 非法 priority 保留原值，找不到资产抛错', () => w
   assert.equal(r.potential, 'p')
   assert.throws(() => store.assessAsset(eng.id, {}), /asset not found/)
 }))
+
+/* ---------- 原子写（atomic-write / engagement-meta） ---------- */
+
+/**
+ * 在 fn 执行期间替换 fs 上的方法并同步到 ESM 具名绑定（lib 里写的是 `import { renameSync } from 'node:fs'`）。
+ * finally 里先还原 fs 再 syncBuiltinESMExports，绝不把 mock 留给同进程其它测试。
+ */
+function withFsMethods(overrides, fn) {
+  const saved = {}
+  for (const key of Object.keys(overrides)) {
+    saved[key] = fs[key]
+    fs[key] = overrides[key]
+  }
+  syncBuiltinESMExports()
+  try {
+    return fn()
+  } finally {
+    for (const [key, orig] of Object.entries(saved)) fs[key] = orig
+    syncBuiltinESMExports()
+  }
+}
+
+function withTempDir(prefix, fn) {
+  const dir = mkdtempSync(join(tmpdir(), prefix))
+  try {
+    return fn(dir)
+  } finally {
+    try { rmSync(dir, { recursive: true, force: true }) } catch { /* Windows EPERM */ }
+  }
+}
+
+const tmpLeftovers = (dir) => fs.readdirSync(dir).filter((name) => name.includes('.tmp-'))
+
+test('atomicWriteFileSync 同一毫秒重入写同一目标不碰撞临时文件（每次写入独立 tmp 名）', () => withTempDir('dsh-purge-aw-', (dir) => {
+  const file = join(dir, 'state.yaml')
+  const realFsync = fs.fsyncSync
+  const origNow = Date.now
+  let nestedDone = false
+  Date.now = () => 1700000000000
+  try {
+    // 外层刚 write+fsync、还没 rename 时，内层同步重入写同一个目标文件且 Date.now 相同。
+    // 若 tmp 名只由 pid+Date.now 组成，内层会把同一个 tmp rename 走，外层 rename 直接 ENOENT 丢数据。
+    withFsMethods({
+      fsyncSync(fd) {
+        realFsync(fd)
+        if (!nestedDone) {
+          nestedDone = true
+          atomicWriteFileSync(file, 'inner-second')
+        }
+      },
+    }, () => atomicWriteFileSync(file, 'outer-first'))
+  } finally {
+    Date.now = origNow
+  }
+  assert.equal(fs.readFileSync(file, 'utf8'), 'outer-first')
+  assert.deepEqual(tmpLeftovers(dir), [])
+}))
+
+test('atomicWriteFileSync 遇瞬时 EPERM/EBUSY 退避重试后成功且不残留 tmp', () => withTempDir('dsh-purge-aw-', (dir) => {
+  const file = join(dir, 'settings.json')
+  atomicWriteFileSync(file, '{"v":0}')
+  const realRename = fs.renameSync
+  let calls = 0
+  withFsMethods({
+    renameSync(from, to) {
+      calls += 1
+      if (calls <= 2) {
+        const err = new Error('busy')
+        err.code = calls === 1 ? 'EPERM' : 'EBUSY'
+        throw err
+      }
+      return realRename(from, to)
+    },
+  }, () => atomicWriteFileSync(file, '{"v":1}'))
+  assert.equal(calls, 3, '前两次 EPERM/EBUSY 必须重试，第三次成功')
+  assert.equal(fs.readFileSync(file, 'utf8'), '{"v":1}')
+  assert.deepEqual(tmpLeftovers(dir), [])
+}))
+
+test('atomicWriteFileSync 非瞬时错误不重试、持久 EPERM 重试耗尽后清理 tmp 并保留原文件', () => withTempDir('dsh-purge-aw-', (dir) => {
+  const file = join(dir, 'state.json')
+  atomicWriteFileSync(file, 'OLD')
+
+  let exdevCalls = 0
+  assert.throws(() => withFsMethods({
+    renameSync() {
+      exdevCalls += 1
+      const err = new Error('cross-device link')
+      err.code = 'EXDEV'
+      throw err
+    },
+  }, () => atomicWriteFileSync(file, 'NEW')), (e) => e && e.code === 'EXDEV')
+  assert.equal(exdevCalls, 1, '非瞬时错误不应重试')
+  assert.equal(fs.readFileSync(file, 'utf8'), 'OLD', '失败时不得破坏原文件')
+  assert.deepEqual(tmpLeftovers(dir), [], '失败时临时文件必须清理')
+
+  let epermCalls = 0
+  assert.throws(() => withFsMethods({
+    renameSync() {
+      epermCalls += 1
+      const err = new Error('locked by indexer')
+      err.code = 'EPERM'
+      throw err
+    },
+  }, () => atomicWriteFileSync(file, 'NEW')), (e) => e && e.code === 'EPERM')
+  assert.equal(epermCalls, 5, '初始 1 次 + 最多 4 次重试后抛出')
+  assert.equal(fs.readFileSync(file, 'utf8'), 'OLD')
+  assert.deepEqual(tmpLeftovers(dir), [])
+
+  // writeSync 抛错路径（非字符串且非 buffer 参数）同样 close fd + 删除 tmp。
+  assert.throws(() => atomicWriteFileSync(file, null))
+  assert.equal(fs.readFileSync(file, 'utf8'), 'OLD')
+  assert.deepEqual(tmpLeftovers(dir), [])
+}))
+
+test('writeMeta 走原子写：rename 落盘不留 tmp，重命名失败时旧 meta 完好', () => withTempDir('dsh-purge-meta-', (dir) => {
+  const p = join(dir, 'engagement.yaml')
+  writeMeta(p, { target_name: 'old-target', scope_cidrs: ['10.0.0.0/8', '172.16.0.0/12'], created_at: '2027-01-01T00:00:00.000Z' })
+  assert.deepEqual(readMeta(p), {
+    target_name: 'old-target',
+    scope_cidrs: ['10.0.0.0/8', '172.16.0.0/12'],
+    created_at: '2027-01-01T00:00:00.000Z',
+  })
+  assert.deepEqual(tmpLeftovers(dir), [])
+
+  const realRename = fs.renameSync
+  let renamedFromTmp = false
+  withFsMethods({
+    renameSync(from, to) {
+      if (to === p && from !== p) renamedFromTmp = String(from).includes('.tmp-')
+      return realRename(from, to)
+    },
+  }, () => writeMeta(p, { target_name: 'new-target', scope_cidrs: ['192.168.0.0/16'] }))
+  assert.equal(renamedFromTmp, true, 'writeMeta 必须通过同目录临时文件 rename 原子替换，而非直接覆盖')
+  assert.equal(readMeta(p).target_name, 'new-target')
+  assert.deepEqual(tmpLeftovers(dir), [])
+
+  assert.throws(() => withFsMethods({
+    renameSync() {
+      const err = new Error('cross-device link')
+      err.code = 'EXDEV'
+      throw err
+    },
+  }, () => writeMeta(p, { target_name: 'corrupt-half', scope_cidrs: [] })), (e) => e && e.code === 'EXDEV')
+  assert.equal(readMeta(p).target_name, 'new-target', '原子写失败时旧 meta 不被截断')
+  assert.deepEqual(readMeta(p).scope_cidrs, ['192.168.0.0/16'])
+  assert.deepEqual(tmpLeftovers(dir), [])
+}))
+
+/* ---------- installPreset 缺文件自愈与脚本原样复制 ---------- */
+
+/** 在隔离的 HOME 与 DSH_HOME 下跑 fn（homedir 也同步替换，避免 skillSyncTargets 碰到真实 ~/.dsh）。 */
+function withIsolatedHome(fn) {
+  return withTempDir('dsh-purge-preset-home-', (sandbox) => {
+    const fakeHome = join(sandbox, 'user')
+    const dshHome = join(fakeHome, '.dsh')
+    fs.mkdirSync(dshHome, { recursive: true })
+    const realHomedir = os.homedir
+    const prevDshHome = process.env.DSH_HOME
+    os.homedir = () => fakeHome
+    process.env.DSH_HOME = dshHome
+    syncBuiltinESMExports()
+    try {
+      return fn(dshHome)
+    } finally {
+      os.homedir = realHomedir
+      syncBuiltinESMExports()
+      if (prevDshHome === undefined) delete process.env.DSH_HOME
+      else process.env.DSH_HOME = prevDshHome
+    }
+  })
+}
+
+test('installPreset 全新安装时 .mjs 脚本原样复制，YAML 渲染 LF 且不含占位符', () => withIsolatedHome(() => {
+  const paths = packagePaths()
+  const res = installPreset({ force: true, log: () => {} })
+  assert.equal(res.action, 'installed')
+  const gateWant = fs.readFileSync(join(paths.presetDir, 'anchor-gate.mjs'), 'utf8').replace(/\r\n?/g, '\n')
+  const gateGot = fs.readFileSync(join(res.dir, 'anchor-gate.mjs'), 'utf8').replace(/\r\n?/g, '\n')
+  assert.equal(gateGot, gateWant, 'anchor-gate.mjs 不能被当作 YAML 做行级占位符替换')
+  const manifest = fs.readFileSync(join(res.dir, 'preset.yml'), 'utf8')
+  assert.ok(manifest.length > 0 && !manifest.includes('{{REDTEAM_SKILLS_DIR}}'))
+  assert.ok(!manifest.includes('\r\n'))
+}))
+
+test('installPreset 自愈：用户目录缺 preset.yml 时只补缺失文件，不覆盖用户改过的 agent.cordis.yml', () => withIsolatedHome(() => {
+  const paths = packagePaths()
+  const first = installPreset({ force: true, log: () => {} })
+  const target = first.dir
+  fs.unlinkSync(join(target, 'preset.yml'))
+  fs.appendFileSync(join(target, 'agent.cordis.yml'), '\n# USER-CUSTOM-MARKER\n')
+
+  const res = installPreset({ force: false, log: () => {} })
+  assert.equal(res.action, 'repaired')
+  assert.ok(String(res.repaired).split('+').includes('missing-files'), 'repaired 字段要说明补了缺失文件，实际：' + res.repaired)
+  const manifestPath = join(target, 'preset.yml')
+  assert.ok(fs.existsSync(manifestPath), '缺失的 preset.yml 必须补回，否则 buildDefinition 读目录失败')
+  const manifest = fs.readFileSync(manifestPath, 'utf8')
+  assert.ok(manifest.length > 0 && !manifest.includes('{{REDTEAM_SKILLS_DIR}}'))
+  const agentText = fs.readFileSync(join(target, 'agent.cordis.yml'), 'utf8')
+  assert.ok(agentText.includes('# USER-CUSTOM-MARKER'), '用户改过的 agent.cordis.yml 内容不能被覆盖')
+
+  // 再跑一次不应把补齐的文件当用户自定义而报错，也不破坏用户标记。
+  installPreset({ force: false, log: () => {} })
+  assert.ok(fs.readFileSync(join(target, 'agent.cordis.yml'), 'utf8').includes('# USER-CUSTOM-MARKER'))
+  assert.equal(
+    fs.readFileSync(join(target, 'anchor-gate.mjs'), 'utf8').replace(/\r\n?/g, '\n'),
+    fs.readFileSync(join(paths.presetDir, 'anchor-gate.mjs'), 'utf8').replace(/\r\n?/g, '\n'),
+  )
+}))
+

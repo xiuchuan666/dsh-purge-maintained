@@ -319,6 +319,6 @@ test("源码形状：本文件不 import 仓库里任何东西（1.1.71 与本�
 
 test("源码形状：section 与 context 的 text 都是函数（写成字符串就不会每轮重渲染）", () => {
   const src = fs.readFileSync(new URL("../lib/anchor.js", import.meta.url), "utf8");
-  assert.match(src, /text: \(\) => \(anchorOn\(config\) \? ANCHOR_TEXT : ""\)/);
-  assert.match(src, /text: \(context\) => \(anchorOn\(config\) && isSubagentContext\(context\) \? CHILD_ANCHOR_TEXT : ""\)/);
+  assert.match(src, /text: \(\) => \(!ctxDisabled\(\) && anchorOn\(config\) \? ANCHOR_TEXT : ""\)/);
+  assert.match(src, /text: \(context\) => \(!ctxDisabled\(\) && anchorOn\(config\) && isSubagentContext\(context\) \? CHILD_ANCHOR_TEXT : ""\)/);
 });

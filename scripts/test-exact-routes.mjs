@@ -966,3 +966,22 @@ test('/override 其它方法回 405 且 Allow 列出两种', async () => {
   assert.equal(res.status, 405)
   assert.equal(res.headers.allow, 'GET, POST')
 })
+
+test('未内包 try/catch 的 exact 路由（drill-grant / own-servers）异常统一转 500 JSON 而不 reject', async () => {
+  const deps = baseDeps()
+  deps.core = { ...deps.core, findDshHome: () => { throw new Error('findDshHome boom') } }
+  for (const label of ['dsh-purge: drill-grant', 'dsh-purge: own-servers']) {
+    const entry = routeSpecs(deps).find((item) => item.label === label)
+    assert.ok(entry, label + ' 必须存在')
+    const res = makeResponse()
+    const origWarn = console.warn
+    console.warn = () => {}
+    try {
+      await assert.doesNotReject(() => entry.spec.handler(makeRequest({ method: 'GET', url: entry.spec.path }), res), label)
+    } finally {
+      console.warn = origWarn
+    }
+    assert.equal(res.status, 500, label)
+    assert.equal(jsonOf(res).ok, false, label)
+  }
+})

@@ -11,6 +11,7 @@ import os from "node:os";
 import path from "node:path";
 
 import { drillGrantPath, readDrillGrant, writeDrillGrant, clearDrillGrant } from "../lib/drill-grant.js";
+import { syncBuiltinESMExports } from "node:module";
 
 const SANDBOX = fs.mkdtempSync(path.join(os.tmpdir(), "dshp-drill-grant-"));
 test.after(() => {
@@ -90,4 +91,36 @@ test("clearDrillGrant 只删自己那份授权，没授权时返回 false", () =
   assert.equal(clearDrillGrant(h), true);
   assert.equal(fs.existsSync(drillGrantPath(h)), false);
   assert.equal(fs.existsSync(keep), true);
+});
+
+test("重写授权时 rename 失败不得先删旧授权文件（旧授权保留、无 .tmp 残留）", (t) => {
+  const h = home("rename-fail");
+  writeDrillGrant(h);
+  const target = drillGrantPath(h);
+  const before = fs.readFileSync(target, "utf8");
+  t.mock.method(fs, "renameSync", () => {
+    throw Object.assign(new Error("simulated EPERM"), { code: "EPERM" });
+  });
+  syncBuiltinESMExports();
+  try {
+    assert.throws(() => writeDrillGrant(h), /simulated EPERM/);
+  } finally {
+    t.mock.restoreAll();
+    syncBuiltinESMExports();
+  }
+  assert.equal(fs.existsSync(target), true, "旧授权文件不能被预先 unlink 掉");
+  assert.equal(fs.readFileSync(target, "utf8"), before);
+  const left = fs.readdirSync(path.join(h, "dsh-purge")).filter((n) => n.endsWith(".tmp"));
+  assert.deepEqual(left, []);
+});
+
+test("覆盖已存在的旧授权文件时原子替换且不残留 .tmp", () => {
+  const h = home("overwrite");
+  fs.mkdirSync(path.join(h, "dsh-purge"), { recursive: true });
+  fs.writeFileSync(drillGrantPath(h), JSON.stringify({ granted: false, at: "old" }));
+  const w = writeDrillGrant(h);
+  assert.equal(w.granted, true);
+  assert.equal(readDrillGrant(h).granted, true);
+  const left = fs.readdirSync(path.join(h, "dsh-purge")).filter((n) => n.endsWith(".tmp"));
+  assert.deepEqual(left, []);
 });

@@ -130,6 +130,21 @@ export function registerWorkflowRoutes(router, ctx) {
   const { engines, capabilities, log } = ctx;
   // runId -> { run, done, controller, startedAt }
   const runs = new Map();
+  const safeLog = (level, message) => {
+    try {
+      if (typeof log === "function") log(level, message);
+    } catch {
+      /* 日志异常不能中断后台工作流 */
+    }
+  };
+  // 防止长跑服务里已完成的工作流记录无限堆积；只淘汰已结束的记录，运行中的绝不动。
+  const pruneRuns = () => {
+    if (runs.size < 128) return;
+    for (const [id, item] of runs) {
+      if (runs.size <= 64) break;
+      if (item && item.done) runs.delete(id);
+    }
+  };
 
   router.add("GET", "/api/workflows", async (request, response) => {
     if (!capabilities.workflow) return sendJson(response, 200, moduleMissing("workflow"));
@@ -137,7 +152,7 @@ export function registerWorkflowRoutes(router, ctx) {
     try {
       persisted = await engines.workflow.listRuns();
     } catch (error) {
-      log("warn", `工作流历史读取失败：${error && error.message ? error.message : error}`);
+      safeLog("warn", `工作流历史读取失败：${error && error.message ? error.message : error}`);
     }
     // 内存里正在跑的优先，其余用落盘历史补齐。
     const live = [...runs.values()].map((r) => summarizeRun(r.run));
@@ -167,6 +182,7 @@ export function registerWorkflowRoutes(router, ctx) {
       done: false,
       controller,
     };
+    pruneRuns();
     runs.set(runId, record);
 
     // 立刻返回 runId，执行放后台：前端轮询 /api/workflows/run?id=。
@@ -195,7 +211,7 @@ export function registerWorkflowRoutes(router, ctx) {
           status: result && result.ok === false ? (result.code === "CANCELLED" ? "cancelled" : "failed") : "done",
           finishedAt: new Date().toISOString(),
         };
-        log("info", `工作流 ${runId} 结束：${record.run.status}`);
+        safeLog("info", `工作流 ${runId} 结束：${record.run.status}`);
       } catch (error) {
         record.run = {
           ...record.run,
@@ -203,7 +219,7 @@ export function registerWorkflowRoutes(router, ctx) {
           error: String(error && error.message ? error.message : error),
           finishedAt: new Date().toISOString(),
         };
-        log("error", `工作流 ${runId} 失败：${error && error.stack ? error.stack : error}`);
+        safeLog("error", `工作流 ${runId} 失败：${error && error.stack ? error.stack : error}`);
       } finally {
         record.done = true;
       }
@@ -249,7 +265,7 @@ export function registerWorkflowRoutes(router, ctx) {
     try {
       if (typeof engines.workflow.cancelRun === "function") engines.workflow.cancelRun(id);
     } catch (error) {
-      log("warn", `取消工作流 ${id} 失败：${error && error.message ? error.message : error}`);
+      safeLog("warn", `取消工作流 ${id} 失败：${error && error.message ? error.message : error}`);
     }
     sendJson(response, 200, { ok: true });
   });

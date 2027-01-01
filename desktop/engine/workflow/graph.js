@@ -74,35 +74,53 @@ function stronglyConnected(ids, adj) {
   const components = [];
   let counter = 0;
 
-  // 递归深度受节点数限制（画布节点量级），显式栈没必要。
-  function visit(id) {
-    indexOf.set(id, counter);
-    low.set(id, counter);
+  // 迭代版 Tarjan：自环下游挂几万节点长链时残差集极大，递归 visit 会 Maximum call stack size exceeded。
+  const visitIterative = (startId) => {
+    const frames = [{ id: startId, iter: (adj.get(startId) || [])[Symbol.iterator]() }];
+    indexOf.set(startId, counter);
+    low.set(startId, counter);
     counter += 1;
-    stack.push(id);
-    onStack.add(id);
-    for (const to of adj.get(id) || []) {
-      if (!indexOf.has(to)) {
-        visit(to);
-        low.set(id, Math.min(low.get(id), low.get(to)));
-      } else if (onStack.has(to)) {
-        low.set(id, Math.min(low.get(id), indexOf.get(to)));
+    stack.push(startId);
+    onStack.add(startId);
+
+    while (frames.length) {
+      const top = frames[frames.length - 1];
+      const next = top.iter.next();
+      if (!next.done) {
+        const to = next.value;
+        if (!indexOf.has(to)) {
+          indexOf.set(to, counter);
+          low.set(to, counter);
+          counter += 1;
+          stack.push(to);
+          onStack.add(to);
+          frames.push({ id: to, iter: (adj.get(to) || [])[Symbol.iterator]() });
+        } else if (onStack.has(to)) {
+          low.set(top.id, Math.min(low.get(top.id), indexOf.get(to)));
+        }
+        continue;
+      }
+      frames.pop();
+      const id = top.id;
+      if (frames.length) {
+        const parentId = frames[frames.length - 1].id;
+        low.set(parentId, Math.min(low.get(parentId), low.get(id)));
+      }
+      if (low.get(id) === indexOf.get(id)) {
+        const component = [];
+        for (;;) {
+          const popped = stack.pop();
+          onStack.delete(popped);
+          component.push(popped);
+          if (popped === id) break;
+        }
+        components.push(component);
       }
     }
-    if (low.get(id) === indexOf.get(id)) {
-      const component = [];
-      for (;;) {
-        const popped = stack.pop();
-        onStack.delete(popped);
-        component.push(popped);
-        if (popped === id) break;
-      }
-      components.push(component);
-    }
-  }
+  };
 
   for (const id of ids) {
-    if (!indexOf.has(id)) visit(id);
+    if (!indexOf.has(id)) visitIterative(id);
   }
   return components;
 }

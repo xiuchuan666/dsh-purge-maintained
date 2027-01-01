@@ -251,9 +251,10 @@ test('检索的 limit 夹在 1000 以内，负数等于不限', () => withStore(
   assert.equal(store.searchPocs({ limit: 1000 }).length, 1000)
   // 不给 limit 时默认 200（不是全给）
   assert.equal(store.searchPocs({}).length, 200)
-  /* 现状锁定：`Math.min(Number(f.limit) || 200, 1000)` 对 -1 得 -1，
-     SQLite 的 `LIMIT -1` 是不限，所以负数等于「全给」而不是「空」。 */
-  assert.equal(store.searchPocs({ limit: -1 }).length, 1008)
+  /* 负数/非数不是「不限」：SQLite `LIMIT -1` 会一次拉全表（DoS + 接口意外全量），
+     与 store-core 其它 list* 的 toLimit 口径一致，统一回落默认 200。 */
+  assert.equal(store.searchPocs({ limit: -1 }).length, 200)
+  assert.equal(store.searchPocs({ limit: 1.9 }).length, 1)
 }))
 
 test('检索结果只带正文长度，不把正文整段拖出来', () => withStore((store) => {

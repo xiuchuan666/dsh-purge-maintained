@@ -44,13 +44,43 @@ test("journal：失败回滚保留原因与 rolled-back 状态", () => {
   assert.match(summarizeJournal(j), /rolled-back/);
 });
 
-test("journal：rollbackPlan 没有 previous 时拒绝，有则给出四步", () => {
+test("journal：rollbackPlan 没有 previous 时拒绝，有则给出五步", () => {
   assert.equal(rollbackPlan(null).ok, false);
   assert.equal(rollbackPlan({ previous: null }).ok, false);
-  const plan = rollbackPlan({ resources: "R", previous: "R/app.prev-x", asarBackup: "R/app.asar.bak-x", exe: "E.exe" });
+  const root = tmp();
+  const resources = path.join(root, "resources");
+  fs.mkdirSync(resources, { recursive: true });
+  const previous = path.join(resources, "app.prev-x");
+  fs.mkdirSync(previous);
+  const asarBackup = path.join(resources, "app.asar.bak-x");
+  fs.writeFileSync(asarBackup, "bak");
+  const plan = rollbackPlan({ state: "pending", resources, previous, asarBackup, exe: "E.exe" });
   assert.equal(plan.ok, true);
   assert.equal(plan.steps.length, 5);
   assert.match(plan.steps.join(" "), /app\.prev-x/);
+});
+
+test("journal：rollbackPlan 拒绝非字符串/非 app.prev-*/越界路径与已收尾状态", () => {
+  const root = tmp();
+  const resources = path.join(root, "resources");
+  fs.mkdirSync(resources, { recursive: true });
+  const previous = path.join(resources, "app.prev-x");
+  fs.mkdirSync(previous);
+  assert.equal(rollbackPlan({ state: "done", resources, previous }).ok, false);
+  assert.equal(rollbackPlan({ state: "pending", resources, previous: { evil: true } }).ok, false);
+  assert.equal(rollbackPlan({ state: "pending", resources, previous: path.join(root, "other") }).ok, false);
+  assert.equal(rollbackPlan({ state: "pending", resources, previous: path.join(resources, "app.current") }).ok, false);
+});
+
+test("journal：host 与 profile 事务分文件，failed 也算未收尾", () => {
+  const home = tmp();
+  beginInstall(home, { tree: "profile" });
+  beginInstall(home, { tree: "host" }, "host");
+  assert.equal(loadJournal(home).tree, "profile");
+  assert.equal(loadJournal(home, "host").tree, "host");
+  failInstall(home, { rolledBack: false, error: "boom" });
+  assert.equal(pendingJournal(home).state, "failed");
+  assert.equal(loadJournal(home, "host").state, "pending");
 });
 
 test("installPlan：缺树/缺 app/缺 exe 全部拒绝", () => {

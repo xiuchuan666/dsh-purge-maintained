@@ -650,3 +650,23 @@ test('skills import：body.data 走 base64 解包并真的导入（面板拖入�
   assert.deepEqual(res.imported.map((item) => item.id), ['zipped-route'])
   assert.ok(fs.existsSync(path.join(home, 'skills')), '技能必须真落到 $DSH_HOME/skills')
 })
+
+test('registerRoute：handler async reject 统一回 500 JSON 而不是把 rejected promise 抛给宿主', async () => {
+  const registered = []
+  const webServer = { register: (spec) => { registered.push(spec); return () => {} } }
+  registerRoute(webServer, {
+    kind: 'exact', path: '/boom-async',
+    handler: async () => { throw new Error('async handler crash') },
+  })
+  const res = fakeResponse()
+  const origWarn = console.warn
+  console.warn = () => {}
+  try {
+    await assert.doesNotReject(() => registered[0].handler(req({ method: 'GET', url: '/boom-async', headers: SAME_ORIGIN }), res))
+  } finally {
+    console.warn = origWarn
+  }
+  assert.equal(res.status, 500)
+  assert.equal(jsonOf(res).ok, false)
+  assert.ok(String(jsonOf(res).error).includes('async handler crash'))
+})

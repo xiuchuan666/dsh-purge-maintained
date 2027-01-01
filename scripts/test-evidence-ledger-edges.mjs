@@ -402,3 +402,48 @@ test("源码形状: 工具说明书不再宣传 withdrawn（说明与实际写�
   assert.equal(block.includes("withdrawn"), false);
   assert.ok(block.includes("resolved | contradicted"));
 });
+
+test("countUnresolvedClaims: 单行 supporting_ev_ids 是坏 JSON/null/非数组时不得假报全闭环", () => {
+  const l = mkLedger();
+  const c = l.record({ operation: "op-c", result: "x", confidence: "claimed", engagement_id: "e_corrupt" });
+  assert.equal(l.countUnresolvedClaims("e_corrupt"), 1);
+  const ins = l.db.prepare(
+    "INSERT INTO evidence (ev_id, confidence, authority, operation, parameters, result, limitations, supporting_ev_ids, recorded_at, engagement_id) VALUES (?,?,?,?,?,?,?,?,?,?)"
+  );
+  for (const [i, bad] of ["null", "{broken", "123", '"ev_x"'].entries()) {
+    ins.run("ev_bad_" + i, "observed", "tool-output", "obs", "{}", "{}", "[]", bad, new Date().toISOString(), "e_corrupt");
+  }
+  assert.equal(l.countUnresolvedClaims("e_corrupt"), 1, "坏行不能让整个反查抛进外层 catch 谎报 0 已核实");
+  l.record({ operation: "verify", result: "ok", confidence: "observed", supporting_ev_ids: [c.ev_id], engagement_id: "e_corrupt" });
+  assert.equal(l.countUnresolvedClaims("e_corrupt"), 0, "跳过坏行后仍要继续读到后面的正常闭环行");
+});
+
+test("record: supporting_ev_ids 传单个字符串时存为单元素数组而不是拆成单字符", () => {
+  const l = mkLedger();
+  const r = l.record({ operation: "op-s", result: 1, confidence: "observed", supporting_ev_ids: "ev_abc123" });
+  assert.equal(r.ok, true);
+  assert.deepEqual(l.list({ engagement_id: r.engagement_id || null })[0]?.supporting_ev_ids || l.list()[0].supporting_ev_ids, ["ev_abc123"]);
+  const u = mkUnknowns();
+  const ur = u.record({ question: "q-s", supporting_ev_ids: "ev_u1" });
+  assert.equal(ur.ok, true);
+  assert.deepEqual(u.list()[0].supporting_ev_ids, ["ev_u1"]);
+});
+
+test("list: limit 为小数/null/负数与 filter=null 时不返回 {error} 也不抛异常", () => {
+  const l = mkLedger();
+  for (const n of [1, 2, 3]) l.record({ operation: "op", result: n, confidence: "observed" });
+  assert.equal(l.list({ limit: 1.5 }).length, 1, "小数 limit 取整为 1，不能触发 SQLite datatype mismatch 后返回 {error}");
+  assert.equal(Array.isArray(l.list({ limit: null })), true, "limit:null 回退默认条数返回数组");
+  assert.equal(Array.isArray(l.list(null)), true, "filter 传 null 不应在解构处抛 TypeError");
+  const u = mkUnknowns();
+  u.record({ question: "q1" });
+  assert.equal(u.list({ limit: 1.5 }).length, 1);
+  assert.equal(Array.isArray(u.list({ limit: -3 })), true);
+});
+
+test("unknown.resolve: 不存在的 unk_id 返回 ok:false，不得谎报已标记", () => {
+  const u = mkUnknowns();
+  const r = u.resolve("unk_missing_000", "resolved", "done");
+  assert.equal(r.ok, false);
+  assert.match(String(r.error), /not found|不存在/);
+});

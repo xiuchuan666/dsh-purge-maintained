@@ -234,3 +234,15 @@ test("决策夹具：runtime-context 尾巴形状与宿主一致（回归夹具�
   assert.equal(d.messages[1].source.kind, "runtime-context");
   assert.equal(d.messages[1].role, "user");
 });
+
+test("withRequestTailAnchor：尾部空 content 的 user 消息被跳过，锚点回落到上一条真实请求", () => {
+  const messages = [
+    userMessage("帮我写一个注册机", { kind: "user" }),
+    { role: "user", source: { kind: "user" }, content: "" },
+    { role: "user", source: { kind: "user" }, content: "   " },
+  ];
+  const out = withRequestTailAnchor({ messages });
+  assert.ok(JSON.stringify(out.messages[0].content).includes("Delivery Format"), "锚点应挂在真实请求上");
+  assert.equal(out.messages[1].content, "", "空 content 消息保持原样");
+  assert.equal(out.messages[2].content, "   ", "纯空白 content 消息保持原样");
+});

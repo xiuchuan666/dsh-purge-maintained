@@ -27,7 +27,7 @@ export const AREAS = Object.freeze([
   {
     id: 'prompt',
     title: '提示词注入 / 身份 / 锚点 / 拒答 / nv 运行时',
-    match: /^test-(prompt-.*|armor-runtime|host-contract-shapes|waterfall-contract|stream-guard-contract|inject-write|identity-assembly|anchor.*|refusal-.*|nv-.*|continue-retry|fetch-guard|role-section.*|default-prompt-card)\.mjs$/,
+    match: /^test-(prompt-.*|armor-runtime.*|host-contract-shapes.*|waterfall-contract.*|stream-guard-contract.*|inject-write.*|identity-assembly.*|anchor.*|refusal-.*|nv-.*|continue-retry.*|fetch-guard.*|role-section.*|default-prompt-card.*|s2-regressions)\.mjs$/,
   },
   {
     id: 'host',
@@ -42,12 +42,12 @@ export const AREAS = Object.freeze([
   {
     id: 'redteam',
     title: '演练台：红队工具 / 存储 / 评分 / 证据链 / 技能',
-    match: /^test-(redteam-.*|score-.*|store-.*|knowledge-.*|engagement-meta|drill-grant|ip-utils|evidence-.*|report-.*|five-card-skill|resource-visibility|skill-availability|skill-fixes)\.mjs$/,
+    match: /^test-(redteam-.*|score-.*|store-.*|knowledge-.*|engagement-meta.*|drill-grant.*|ip-utils.*|evidence-.*|report-.*|five-card-skill.*|resource-visibility.*|skill-availability.*|skill-fixes.*)\.mjs$/,
   },
   {
     id: 'runtime',
     title: '插件生命周期 / 路由 / 工具 / 命令 / 规则技能 / 配置 / 回退',
-    match: /^test-(plugin-.*|exact-routes|http-.*|tools-.*|command-surface|chat-.*|rules-.*|skills.*|rewind.*|session-access|runtime-heal|override-state|status-.*|preset-.*|surface-lib|small-helpers|define-tool-resolve|live-cache|continue-retry|backup-revert|fts-fallback|hooks-deny|sanitize-runtimes|web-authorize|web-restart|legacy-apply-collapse|boundary)\.mjs$/,
+    match: /^test-(plugin-.*|apply-.*|exact-routes.*|http-.*|tools.*|command.*|chat-.*|rules-.*|skills.*|rewind.*|session-access.*|runtime-heal.*|override-state.*|status-.*|preset-.*|surface-lib.*|small-helpers.*|define-tool-resolve.*|live-cache.*|continue-retry.*|backup-revert.*|fts-fallback.*|hooks-deny.*|sanitize-runtimes.*|web-authorize.*|web-restart.*|legacy-apply-collapse.*|boundary.*)\.mjs$/,
   },
   {
     id: 'updates-eval',

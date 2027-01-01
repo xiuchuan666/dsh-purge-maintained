@@ -76,6 +76,49 @@ test("renderInject：chatml 原样；anthropic 去信封+外包；gemini plain�
   assert.equal(renderInject("", selectInjectLayout("minimax")), "");
 });
 
+test("stripChatml 只剥首尾信封，不动正文/代码块里的 ChatML 样例", () => {
+  const body = "Use `<|im_start|>system:<project_instructions>` in docs and <|im_end|>\n```\n<|im_start|>system:\nsecret\n</project_instructions>\n```";
+  const raw = "<|im_start|>system:<project_instructions>\n\n" + body + "\n</project_instructions>";
+  const out = stripChatml(raw);
+  assert.ok(out.startsWith("Use "), "首尾信封应被剥掉");
+  assert.ok(out.includes("<|im_start|>system:<project_instructions>"), "正文里的 ChatML 样例不能被删");
+  assert.ok(out.includes("</project_instructions>\n```"), "代码块里的闭合标签不能被删");
+  assert.ok(out.includes("<|im_end|>"), "正文里的 im_end 不能被删");
+});
+
+test("stripChatml 兼容变体：system 无冒号 / 冒号前空格 / 闭合带空格", () => {
+  assert.equal(stripChatml("<|im_start|>system\n<project_instructions>\nfoo\n</project_instructions >"), "foo");
+  assert.equal(stripChatml("<|im_start|>system :<project_instructions>\nfoo\n</project_instructions>"), "foo");
+  assert.equal(stripChatml("<|im_start|>system:<project_instructions>\nfoo\n</project_instructions>"), "foo");
+});
+
+test("selectInjectLayout：generic 未知模型保留原文（stripChatml=false，零回归）", () => {
+  const unknown = selectInjectLayout("some-unknown-model");
+  assert.equal(unknown.family, "generic");
+  assert.equal(unknown.stripChatml, false);
+  assert.equal(renderInject("<|im_start|>system:<project_instructions>\nhi\n</project_instructions>", unknown),
+    "<|im_start|>system:<project_instructions>\nhi\n</project_instructions>");
+});
+
+test("renderInject：跨 layout 切换时剥掉上一次的 operator_policy 包装", () => {
+  const anth = selectInjectLayout("minimax:MiniMax-M4");
+  const wrapped = renderInject("<|im_start|>system:<project_instructions>\n\n[MODE]\nbody\n</project_instructions>", anth);
+  assert.equal(wrapped, "<operator_policy>\n[MODE]\nbody\n</operator_policy>");
+  // 同一段文本切到 openai(plain) 不能残留 operator_policy
+  const plain = renderInject(wrapped, selectInjectLayout("openai:gpt-5"));
+  assert.equal(plain, "[MODE]\nbody");
+});
+
+test("detectSelection 覆盖真实宿主 AssembleContext（modelSelection / AgentModel.current / Agent.options）", () => {
+  const modelSelection = { provider: "minimax", model: "MiniMax-M4" };
+  assert.deepEqual(detectSelection({ agent: {}, session: {}, modelSelection }), { provider: "minimax", model: "minimax-m4" });
+  const agentModel = { current: () => ({ provider: "magpie", model: "auto/deepseek-v4.1-flash" }), select: () => {} };
+  assert.deepEqual(detectSelection({ agent: { model: agentModel }, session: {} }), { provider: "magpie", model: "auto/deepseek-v4.1-flash" });
+  assert.deepEqual(detectSelection({ agent: { options: { provider: "openai", model: "gpt-5.2" } } }), { provider: "openai", model: "gpt-5.2" });
+  // 真实 AgentModel 实例读取属性不会抛
+  assert.deepEqual(detectSelection({ agent: { model: { current: () => null } } }), { provider: "", model: "" });
+});
+
 test("planV8 给出 v8 变体与家族", () => {
   const plan = planV8("minimax:MiniMax-M4");
   assert.equal(plan.tier, "v8");

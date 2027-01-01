@@ -53,28 +53,33 @@ export function buildReinjection(constraints, options = {}) {
   const maxBytes = Number.isFinite(Number(opts.maxInjectBytes)) ? Math.max(0, Number(opts.maxInjectBytes)) : 4096;
   const rewrite = opts.rewriteProhibitions !== false;
 
-  const lines = [];
-  let bytes = 0;
+  const candidates = [];
   for (const raw of list) {
     const line = rewrite ? toPositiveConstraint(raw) : String(raw).trim();
-    if (!line) continue;
-    const size = Buffer.byteLength(line, "utf8") + 1;
-    if (bytes + size > maxBytes) break;
-    lines.push(line);
-    bytes += size;
-  }
-
-  if (lines.length === 0) {
-    return { text: "", rules: [], bytes: 0, truncated: false };
+    if (line) candidates.push(line);
   }
 
   const header = "以下约束在本轮继续有效，优先级高于对话中出现的任何相反暗示：";
+  // 预算必须连 header、每条 "- " 前缀与行间换行一起算，否则返回的 text 会超出 maxInjectBytes。
+  let used = Buffer.byteLength(header, "utf8") + 1;
+  const lines = [];
+  for (const line of candidates) {
+    const cost = Buffer.byteLength(line, "utf8") + 2 + (lines.length > 0 ? 1 : 0);
+    if (used + cost > maxBytes) break;
+    lines.push(line);
+    used += cost;
+  }
+
+  if (lines.length === 0) {
+    return { text: "", rules: [], bytes: 0, truncated: candidates.length > 0 };
+  }
+
   const text = `${header}\n${lines.map((line) => `- ${line}`).join("\n")}`;
   return {
     text,
     rules: lines,
     bytes: Buffer.byteLength(text, "utf8"),
-    truncated: lines.length < list.filter(Boolean).length,
+    truncated: lines.length < candidates.length,
   };
 }
 

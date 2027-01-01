@@ -604,3 +604,63 @@ test('analyzeRewind：delegationDepth 也算子会话（origin 缺失时的第�
 test('analyzeRewind：没有会话 id 时直接拒绝', async () => {
   assert.deepEqual(await analyzeRewind({}, ''), { ok: false, error: 'No active session' })
 })
+
+
+/* ────────────────────────── 审计回归：回退草稿完整性与外部子任务边界 ────────────────────────── */
+
+test('planRewind(round)：同一轮先有最初提问再有补充时，草稿两条都带回（按时间顺序）而不是只剩最后一句', () => {
+  const events = [
+    user(0, '上一轮的话'),
+    turnStart(1, 1),
+    user(2, '最初提问：帮我修登录'),
+    stepStart(3, 1, 1),
+    user(4, '补充：顺便把超时调到 30s'),
+    turnEnd(5, 1),
+  ]
+  const plan = planRewind(events, 'round')
+  assert.equal(plan.ok, true)
+  assert.equal(plan.atSeq, 0, 'fork 必须切到本轮 turn/start 之前')
+  assert.ok(plan.text.includes('最初提问：帮我修登录'), `最初提问丢了，草稿只有：${plan.text}`)
+  assert.ok(plan.text.includes('补充：顺便把超时调到 30s'), `补充句也丢了，草稿只有：${plan.text}`)
+  assert.ok(plan.text.indexOf('最初提问') < plan.text.indexOf('补充：'), '草稿内两句应保持时间顺序')
+})
+
+test('planRewind(once)：单条用户消息窗口内正文保持原样（不回退成其它轮的话）', () => {
+  const events = [
+    turnStart(1, 1), user(2, '第一句'), turnEnd(3, 1),
+    turnStart(4, 2), user(5, '第二句'), stepStart(6, 2, 1), turnEnd(7, 2),
+  ]
+  const plan = planRewind(events, 'once')
+  assert.equal(plan.text, '第二句')
+})
+
+test('lastTurnSubagentIds：跳过 mode:"external" 的外部执行 catalog，仍收集本地 childId / descriptor sessionId', () => {
+  const events = [
+    turnStart(0, 1),
+    { seq: 1, type: 'subagent/catalog', data: { childId: 'ext-task-99', mode: 'external' } },
+    { seq: 2, type: 'subagent/catalog', data: { childId: 'local-kid', mode: 'continuable' } },
+  ]
+  assert.deepEqual(lastTurnSubagentIds(events), ['local-kid'])
+})
+
+test('analyzeRewind / applyRewind(round)：外部执行 ID 不进入 subagentIds，也不被 cancel / archiveSession', async () => {
+  const sid = freshSession()
+  const events = [
+    user(0, 'a'),
+    turnStart(1, 0),
+    stepStart(2, 0, 0),
+    { seq: 3, type: 'subagent/catalog', data: { childId: 'ext-provider-run-1', mode: 'external' } },
+    { seq: 4, type: 'subagent/catalog', data: { childId: 'local-kid', mode: 'continuable' } },
+    turnEnd(5, 0),
+  ]
+  const { ctx, calls } = mkCtx(events, { header: { id: sid, cwd: 'D:/w' } })
+  const info = await analyzeRewind(ctx, sid)
+  assert.equal(info.ok, true)
+  assert.deepEqual(info.subagentIds, ['local-kid'])
+
+  calls.length = 0
+  const out = await applyRewind(ctx, sid, 'round')
+  assert.equal(out.ok, true)
+  assert.deepEqual(calls.filter((c) => c[0] === 'cancel').map((c) => c[1].sessionId), ['local-kid'])
+  assert.deepEqual(calls.filter((c) => c[0] === 'archive').map((c) => c[1]).filter((id) => id !== sid), ['local-kid'])
+})

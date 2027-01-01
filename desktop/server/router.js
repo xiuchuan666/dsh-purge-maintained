@@ -202,6 +202,19 @@ export function buildRouter(options) {
         sendError(response, 404, "NOT_FOUND", "not found");
         return;
       }
+      // 防 ui 目录内的符号链接/junction 把请求引到根目录之外的真实文件。
+      try {
+        const realRoot = await fsp.realpath(options.uiDir);
+        const realFile = await fsp.realpath(staticPath);
+        const relToRoot = path.relative(realRoot, realFile);
+        if (!relToRoot || relToRoot === ".." || relToRoot.startsWith(".." + path.sep) || path.isAbsolute(relToRoot)) {
+          sendError(response, 404, "NOT_FOUND", "not found");
+          return;
+        }
+      } catch {
+        sendError(response, 404, "NOT_FOUND", "not found");
+        return;
+      }
       const ext = path.extname(staticPath).toLowerCase();
       const data = await fsp.readFile(staticPath);
       response.writeHead(200, {
@@ -213,7 +226,13 @@ export function buildRouter(options) {
       else response.end(data);
     } catch (error) {
       const status = Number(error && error.statusCode) || 500;
-      if (status >= 500) options.log("error", error && error.stack ? error.stack : String(error));
+      if (status >= 500 && typeof options.log === "function") {
+        try {
+          options.log("error", error && error.stack ? error.stack : String(error));
+        } catch {
+          /* 日志回调异常不能掩盖原始 HTTP 错误响应 */
+        }
+      }
       sendJson(response, status, {
         ok: false,
         error: String(error && error.message ? error.message : error),

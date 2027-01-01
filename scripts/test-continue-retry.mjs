@@ -450,12 +450,12 @@ function fakeCtx() {
   };
 }
 
-test("installContinueRetry：两个钩子都带 global，dispose 后都摘掉", () => {
+test("installContinueRetry：三个钩子都带 global，dispose 后都摘掉", () => {
   const { regs, ctx } = fakeCtx();
   const h = installContinueRetry(ctx, { config: {} });
   assert.deepEqual(
     regs.map((r) => r.name),
-    ["agent/request-error", "agent/status"],
+    ["agent/request-error", "agent/request-finish", "agent/status"],
   );
   assert.ok(regs.every((r) => r.opts?.global === true), "必须 global，否则子会话/别的会话看不到");
   h.dispose();
@@ -486,12 +486,13 @@ test("installContinueRetry：可重试的失败会被改成 retry，并置上重
   const h = installContinueRetry(ctx, { config: { retryMax: 2 } });
   const handler = regs.find((r) => r.name === "agent/request-error").handler;
   globalThis.__dshPurgeRetryPending = false;
+  if (globalThis.__dshPurgeRetryPendingSessions instanceof Map) globalThis.__dshPurgeRetryPendingSessions.clear();
   const out = await handler(
     { agent: { id: "s1" }, turn: 1, step: 0, failure: { code: "TRANSPORT" } },
     async () => undefined,
   );
   assert.deepEqual(out, { kind: "retry" });
-  assert.equal(globalThis.__dshPurgeRetryPending, true, "retry 不是用户触发，必须靠标记让 assemble 重塞 inject");
+  assert.equal(globalThis.__dshPurgeRetryPendingSessions?.has("s1"), true, "retry 不是用户触发，必须靠按会话隔离的标记让 assemble 重塞 inject");
   h.dispose();
 });
 
@@ -655,8 +656,8 @@ test("installContinueRetry：ctx.on 不认第三个参数时退回两参注册",
   const h = installContinueRetry(ctx, { config: {} });
   assert.deepEqual(
     regs.map((r) => r.name),
-    ["agent/request-error", "agent/status"],
-    "两参注册也要把两个钩子都挂上",
+    ["agent/request-error", "agent/request-finish", "agent/status"],
+    "两参注册也要把三个钩子都挂上",
   );
   assert.ok(regs.every((r) => r.opts === undefined), "退回两参时不再传 global");
   h.dispose();
@@ -672,7 +673,7 @@ test("installContinueRetry：ctx.on 两参也不认时宁可一个钩子都不�
     },
   };
   const h = installContinueRetry(ctx, { config: {} });
-  assert.equal(calls, 4, "每个事件各试两种签名（3 参 + 2 参）");
+  assert.equal(calls, 6, "每个事件各试两种签名（3 参 + 2 参）");
   h.dispose(); // 两个 off 都是 null，dispose 不能炸
 });
 

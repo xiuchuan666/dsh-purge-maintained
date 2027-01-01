@@ -8,6 +8,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { handlePurgeCommand } from "../lib/chat-purge.js";
+import { beginJob, getApplyProgress, resetApplyProgress } from "../lib/apply-progress.js";
 
 const PATCHES = [{ id: 1, name: "ONE" }];
 
@@ -476,4 +477,133 @@ test("/purge 的 config 参数当前不被使用（保持签名兼容 commands.j
   const a = await handlePurgeCommand("help", { enabled: true }, null, deps);
   const b = await handlePurgeCommand("help", { enabled: false, cap: 9 }, null, deps);
   assert.equal(a.text, b.text);
+});
+
+
+// ---------- 审计回归：并发闸、进度上报与失败兜底 ----------
+
+test("HTTP 任务进行中（getApplyProgress().active）时，聊天 /purge apply、revert、uninstall 全部被拒且不产生副作用", async () => {
+  try {
+    for (const kind of ["apply", "revert", "uninstall"]) {
+      resetApplyProgress();
+      beginJob(kind, "home");
+      const { deps, calls } = depsOf();
+      for (const sub of ["apply", "a", "revert", "r", "uninstall", "remove"]) {
+        const out = await handlePurgeCommand(sub, {}, null, deps);
+        assert.equal(out.kind, "error", `${kind} 进行中时 /purge ${sub} 必须返回 error`);
+        assert.match(out.text, /进行中|正在/);
+      }
+      assert.deepEqual(calls.order, [], `busy 期间不能触碰宿主，实际调用：${calls.order.join(",")}`);
+      assert.equal(getApplyProgress().kind, kind, "拒绝时不许覆盖正在跑任务的进度 kind");
+    }
+  } finally {
+    resetApplyProgress();
+  }
+});
+
+test("聊天 /purge apply 自身执行期间 getApplyProgress().active 为 true 且并发第二次被拒，结束后复位 active=false", async () => {
+  resetApplyProgress();
+  try {
+    let release;
+    const gate = new Promise((resolve) => { release = resolve; });
+    let sawActiveInside = false;
+    let shimCalls = 0;
+    const { deps, calls } = depsOf({
+      core: {
+        patchAllShims: async () => {
+          shimCalls += 1;
+          sawActiveInside = getApplyProgress().active;
+          await gate;
+          return { "npm-global": "ok" };
+        },
+      },
+    });
+    const first = handlePurgeCommand("apply", {}, null, deps);
+    // 用定时器兜底释放闸门，避免无闸旧实现下第二个 apply 也卡在 gate 造成死锁
+    const timer = setTimeout(release, 300);
+    for (let i = 0; i < 50 && shimCalls === 0; i += 1) {
+      await new Promise((r) => setImmediate(r));
+    }
+    const second = await handlePurgeCommand("apply", {}, null, deps);
+    clearTimeout(timer);
+    release();
+    const firstOut = await first;
+    assert.equal(second.kind, "error", "第一个 apply 未结束时第二个 apply 必须被拒");
+    assert.equal(sawActiveInside, true, "apply 执行期间必须上报 active=true");
+    assert.equal(firstOut.kind, "success");
+    assert.equal(getApplyProgress().active, false, "完成后必须 endApply");
+    assert.deepEqual(calls.order.filter((c) => c === "applyPatchesAllHosts"), ["applyPatchesAllHosts"], "只执行了一次补丁写入");
+  } finally {
+    resetApplyProgress();
+  }
+});
+
+test("聊天 /purge revert 与 uninstall 期间上报对应 kind，结束后 active=false", async () => {
+  resetApplyProgress();
+  try {
+    let revertKind = null;
+    let uninstallKind = null;
+    const { deps } = depsOf({
+      core: {
+        revertAll: async () => {
+          revertKind = getApplyProgress().active ? getApplyProgress().kind : null;
+          return { reverted: ["lib/a.js"], errors: [] };
+        },
+      },
+      uninstaller: {
+        uninstallPurge: async () => {
+          uninstallKind = getApplyProgress().active ? getApplyProgress().kind : null;
+          return { ok: true, applied: true };
+        },
+      },
+    });
+    const r = await handlePurgeCommand("revert", {}, null, deps);
+    assert.equal(r.kind, "success");
+    assert.equal(revertKind, "revert");
+    assert.equal(getApplyProgress().active, false);
+
+    const u = await handlePurgeCommand("uninstall", {}, null, deps);
+    assert.equal(u.kind, "success");
+    assert.equal(uninstallKind, "uninstall");
+    assert.equal(getApplyProgress().active, false);
+  } finally {
+    resetApplyProgress();
+  }
+});
+
+test("底层 revertAll / uninstallPurge reject 时返回 kind:error 而不是把异常抛成 unhandled rejection，且释放 busy 闸", async () => {
+  resetApplyProgress();
+  try {
+    const { deps: d1 } = depsOf({ core: { revertAll: async () => { throw new Error("revert disk EPERM"); } } });
+    const r = await handlePurgeCommand("revert", {}, null, d1);
+    assert.equal(r.kind, "error");
+    assert.match(r.text, /revert disk EPERM/);
+    assert.equal(getApplyProgress().active, false);
+
+    const { deps: d2 } = depsOf({ uninstaller: { uninstallPurge: async () => { throw new Error("uninstall EBUSY"); } } });
+    const u = await handlePurgeCommand("uninstall", {}, null, d2);
+    assert.equal(u.kind, "error");
+    assert.match(u.text, /uninstall EBUSY/);
+    assert.equal(getApplyProgress().active, false);
+  } finally {
+    resetApplyProgress();
+  }
+});
+
+test("revert 有备份但全部还原失败（reverted 空、errors 非空）时不得谎称「没有补丁备份」", async () => {
+  resetApplyProgress();
+  try {
+    const { deps } = depsOf({
+      core: {
+        revertAll: async () => ({ reverted: [], errors: [["lib/a.js", "EACCES"]] }),
+      },
+    });
+    const out = await handlePurgeCommand("revert", {}, null, deps);
+    assert.equal(out.kind, "success");
+    assert.match(out.text, /⚠ 还原失败 lib\/a\.js: EACCES/);
+    assert.match(out.text, /回滚完成 \/ Revert done/);
+    assert.doesNotMatch(out.text, /没有补丁备份可还原/, "明明找到了备份只是还原失败，不能告诉用户没有备份");
+  } finally {
+    resetApplyProgress();
+  }
 });

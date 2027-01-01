@@ -878,3 +878,75 @@ test("skillsStatus 只暴露 $DSH_HOME 下的路径，字段齐但不多带 cont
   assert.equal("content" in item, false);
   assert.equal("head" in item, false);
 });
+
+/* ==== 回归：落盘 SKILL.md 必须同时满足宿主 dsh-skill-filesystem 的解析规则 ==== */
+
+/** 严格按宿主 dsh-skill-filesystem parseSkillContent 规则校验落盘文件（含 YAML 语法子集与 legacy 键拒绝）。 */
+function assertHostReadableSkillFile(fp, expectedId) {
+  const raw = fs.readFileSync(fp, "utf8");
+  assert.equal(raw.startsWith("\uFEFF"), false, "落盘 SKILL.md 不得带 UTF-8 BOM（宿主首行须精确为 ---）");
+  assert.ok(raw.startsWith("---\n") || raw.startsWith("---\r\n"), "首行必须为 ---");
+  const parts = splitFrontmatter(raw);
+  assert.ok(parts, "frontmatter 闭合 --- 必须存在");
+  // 宿主用 yaml.parse：每行顶层 mapping 不得以空格缩进开头（除非是上一行的多行值）
+  const lines = parts.head.split(/\r?\n/);
+  const seen = new Map();
+  for (let i = 0; i < lines.length; i += 1) {
+    const l = lines[i];
+    if (l.trim() === "" || l.trim().startsWith("#")) continue;
+    const m = l.match(/^([A-Za-z0-9_-]+):\s*(.*)$/);
+    assert.ok(m, `frontmatter 行 ${i + 1} 必须是顶层 key: value（无残留多行碎片）: ${JSON.stringify(l)}`);
+    seen.set(m[1], m[2].trim());
+  }
+  for (const legacy of ["disableModelInvocation", "modelInvocable", "userInvocable"]) {
+    assert.equal(seen.has(legacy), false, `不得残留宿主拒绝的 legacy 键 ${legacy}`);
+  }
+  const rawVal = (k) => {
+    const v = seen.get(k) || "";
+    if (v.startsWith('"') && v.endsWith('"')) return JSON.parse(v);
+    if (v.startsWith("'") && v.endsWith("'")) return v.slice(1, -1);
+    // 未加引号的纯数字/布尔/null 在 yaml.parse 下不是 string，宿主 stringField 会拒绝
+    assert.equal(/^(?:true|false|null|~|[-+]?\d+(?:\.\d+)?)$/i.test(v), false, `${k} 未加引号会被 yaml.parse 解析为非字符串: ${v}`);
+    return v;
+  };
+  assert.equal(rawVal("name"), expectedId);
+  assert.ok(validSkillName(rawVal("name")));
+  assert.ok(rawVal("description").length > 0);
+  return raw;
+}
+
+test("saveSkill 处理多行 plain description 时清除续行，落盘文件 YAML 不碎裂", async () => {
+  const h = home("multiline-desc");
+  await saveSkill(h, "multi-desc", "---\nname: multi-desc\ndescription: line one\n  line two continues\nwhenToUse: when testing\n---\n\n正文保留\n", "新描述");
+  const raw = assertHostReadableSkillFile(skillBundleFile(h, "multi-desc"), "multi-desc");
+  assert.ok(!raw.includes("line two continues"), "旧 description 的续行必须一并清除");
+  assert.ok(raw.includes("whenToUse: when testing"), "官方 whenToUse 字段应保留");
+  assert.ok(raw.includes("正文保留"));
+});
+
+test("saveSkill 对纯数字/布尔样 description 加引号，保证宿主解析为字符串", async () => {
+  const h = home("numeric-desc");
+  await saveSkill(h, "num-desc", doc("num-desc", "placeholder"), "123");
+  assertHostReadableSkillFile(skillBundleFile(h, "num-desc"), "num-desc");
+});
+
+test("mergeSkillDocument 剔除 legacy 驼峰调用键并保留规范键，避免宿主整份忽略技能", () => {
+  const out = mergeSkillDocument("legacy-skill", "desc ok", "---\nname: legacy-skill\ndescription: old\nmodelInvocable: false\nuserInvocable: true\n---\n\nbody\n");
+  assert.equal(out.includes("modelInvocable"), false);
+  assert.equal(out.includes("userInvocable"), false);
+  assertHostReadableSkillFile((() => { const p = path.join(home("merge-legacy"), "SKILL.md"); fs.writeFileSync(p, out); return p; })(), "legacy-skill");
+});
+
+test("importFromPath 导入合格 name 但带 BOM / legacy 驼峰调用键的 SKILL.md 时，清理后宿主可正常加载", async () => {
+  const h = home("imp-legacy-keys");
+  const src = path.join(h, "src", "legacy-invoke");
+  fs.mkdirSync(src, { recursive: true });
+  const srcDoc = "\uFEFF---\nname: legacy-invoke\ndescription: legacy invocation test\nmodelInvocable: true\nuserInvocable: true\n---\n\n# 正文\nkeep body\n";
+  fs.writeFileSync(path.join(src, "SKILL.md"), srcDoc, "utf8");
+  const out = await importFromPath(h, src);
+  assert.equal(out.imported[0].id, "legacy-invoke");
+  const savedRaw = fs.readFileSync(path.join(h, "skills", "legacy-invoke", "SKILL.md"), "utf8");
+  assertHostReadableSkillFile(path.join(h, "skills", "legacy-invoke", "SKILL.md"), "legacy-invoke");
+  assert.equal(savedRaw.includes("keep body"), true);
+  assert.equal(savedRaw.includes("legacy invocation test"), true);
+});

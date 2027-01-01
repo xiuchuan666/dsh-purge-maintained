@@ -245,7 +245,9 @@ test("installOverride：第二道『用户自改』闸与第一道等价（源�
   // RED 演练实测：删掉第二道闸（isUserCustomizedOverride）没有任何可观察差异 —— 第一道闸
   // 已经覆盖同一批判据（空稿 / 当前槽 / 插件血统 / 我们自己写的）。它是纵深防御，只能读源码钉。
   assert.match(src, /if \(!force && await isUserCustomizedOverride\(dshHome\)\) return "exists";/);
-  assert.match(src, /    && !overrideTextIsOurs\(state, disk\)\n    && !looksLikePluginDefault\(disk\)\n/);
+  assert.match(src, /if \(!force && normalizeOverride\(disk\) && isKeepableUserOverride\(dshHome, disk\)\) \{/);
+  // 用户已声明 customized 的稿必须优先于三标记启发式（否则微调过的 v12 会被回滚）。
+  assert.match(src, /if \(state\?\.customized === true\) return true;/);
 });
 
 test("installOverride：正文是我们自己上次写的那份 → wrote 刷回当前槽（不钉死 customized）", async () => {

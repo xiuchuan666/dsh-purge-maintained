@@ -18,6 +18,7 @@ import { buildRouter } from "./server/router.js";
 import { createEngines } from "./server/engines.js";
 import { buildStatusView } from "./lib/status-view.js";
 import { createJobStore } from "./lib/jobs.js";
+import { applyPolicyPatches } from "../lib/patch-reconcile.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const UI_DIR = path.join(HERE, "ui");
@@ -149,6 +150,8 @@ function parseArgs(argv) {
     else if (arg === "--serve-only") out.serveOnly = true;
   }
   if (!out.token) out.token = crypto.randomBytes(24).toString("hex");
+  if (!Number.isInteger(out.port) || out.port < 0 || out.port > 65535) out.port = 0;
+  if (!Number.isFinite(out.idleMinutes) || out.idleMinutes < 1) out.idleMinutes = 30;
   return out;
 }
 
@@ -283,14 +286,16 @@ async function applyPipeline(promptText) {
   if (committed && committed.action) jobs.log("info", `提示词落盘：${committed.action}`);
 
   jobs.stage("patch", "应用宿主补丁");
-  const multi = await core.applyPatchesAllHosts(core.ALL_PATCHES, {
+  // 桌面一键 apply 也走补丁策略（默认关闭的副作用型补丁不在此处硬打）；
+  // 先对账旧版默认打开的痕迹，再按 selected 集合重打。
+  const multi = await applyPolicyPatches(core, { replacePromptEveryStep: true }, {
     preserveClientBundles: false,
     forApply: allowDiscover,
     discover: allowDiscover,
     onHost(info) {
       jobs.log("info", `正在清洗宿主 ${info.index}：${info.aiBase}`);
     },
-  });
+  }, state.ai_base);
   const report = Array.isArray(multi.report) ? multi.report : [];
   const summary = core.summarizeApplyReport(report);
   for (const row of summary.failed) {
@@ -428,7 +433,7 @@ function startJob(kind, runner) {
     try {
       const result = await runner();
       jobs.finish(result);
-      serverLog("info", `${kind} 完成：${JSON.stringify({ complete: result.complete, failed: result.failed })}`);
+      serverLog("info", `${kind} 完成：${JSON.stringify({ complete: result && result.complete, failed: result && result.failed })}`);
     } catch (error) {
       jobs.fail(error);
       serverLog("error", `${kind} 失败：${error && error.stack ? error.stack : error}`);
@@ -565,6 +570,8 @@ async function main() {
       } catch { /* socket already gone */ }
     });
   });
+  server.requestTimeout = 120000;
+  server.headersTimeout = 30000;
   server.on("error", (error) => {
     serverLog("error", `HTTP 服务失败：${error && error.message ? error.message : error}`);
     process.exitCode = 1;
@@ -615,7 +622,14 @@ const isDirectRun = (() => {
 })();
 
 if (isDirectRun) {
-  void main();
+  void main().catch((error) => {
+    try {
+      serverLog("error", `启动失败：${error && error.stack ? error.stack : error}`);
+    } catch {
+      /* 日志不可用时仍要设置退出码 */
+    }
+    process.exitCode = 1;
+  });
 }
 
 export {

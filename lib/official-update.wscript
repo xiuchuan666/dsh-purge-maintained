@@ -23,8 +23,27 @@ function readAll(fp) { try { var f = fso.OpenTextFile(fp, 1); var t = f.ReadAll(
 // does not follow reparse points).
 function unlinkJunction(p) {
   if (!fso.FolderExists(p)) return false;
-  try { sh.Run('cmd.exe /c rmdir "' + p + '"', 0, true); log('unlinked ' + p); return true; }
-  catch (uErr) { log('unlink-fail ' + p + ' ' + (uErr && uErr.message ? uErr.message : uErr)); return false; }
+  try { sh.Run('cmd.exe /d /c rmdir "' + p + '"', 0, true); }
+  catch (uErr) { log('unlink-err ' + p + ' ' + (uErr && uErr.message ? uErr.message : uErr)); }
+  var gone = !fso.FolderExists(p);
+  if (gone) log('unlinked ' + p); else log('unlink-fail ' + p);
+  return gone;
+}
+function isReparseDir(p) {
+  try { return fso.FolderExists(p) && (fso.GetFolder(p).Attributes & 1024) !== 0; }
+  catch (aErr) { return false; }
+}
+// Never pass a reparse point root to FSO DeleteFolder (it empties the target).
+// cmd rd /s /q removes reparse points without traversing their targets.
+function deleteTreeSafe(p) {
+  if (!fso.FolderExists(p)) return true;
+  if (isReparseDir(p)) return unlinkJunction(p);
+  try { sh.Run('cmd.exe /d /c rd /s /q "' + p + '"', 0, true); }
+  catch (rdErr) { log('rd-fail ' + p + ' ' + (rdErr && rdErr.message ? rdErr.message : rdErr)); }
+  if (!fso.FolderExists(p)) return true;
+  if (isReparseDir(p)) return unlinkJunction(p);
+  try { fso.DeleteFolder(p, true); return !fso.FolderExists(p); }
+  catch (dErr) { log('del-fail ' + p + ' ' + (dErr && dErr.message ? dErr.message : dErr)); return false; }
 }
 function runtimeHealthy() { return fso.FileExists(runtime + '\\primary-runtime\\dependencies\\pnpm\\bin\\pnpm.mjs') && fso.FileExists(runtime + '\\bin\\node.exe'); }
 log('update-begin');
@@ -48,7 +67,7 @@ var runtimeBakTmp = resources + '\\runtime.dshpurge-bak-tmp';
 var runtimeBacked = false;
 if (runtimeHealthy() && !fso.FolderExists(runtimeBak)) {
   try {
-    if (fso.FolderExists(runtimeBakTmp)) fso.DeleteFolder(runtimeBakTmp, true);
+    if (fso.FolderExists(runtimeBakTmp)) deleteTreeSafe(runtimeBakTmp);
     log('runtime-backup-start');
     fso.CopyFolder(runtime, runtimeBakTmp, true);
     fso.MoveFolder(runtimeBakTmp, runtimeBak);
@@ -114,7 +133,7 @@ if (!ok) {
   if (movedApp && prev && fso.FolderExists(prev)) {
     if (fso.FolderExists(appDir)) {
       unlinkJunction(appDir + '\\runtime');
-      try { fso.DeleteFolder(appDir, true); log('cleared-recreated-app'); } catch (clearErr) { log('cleared-recreated-app ' + clearErr); }
+      try { if (deleteTreeSafe(appDir)) log('cleared-recreated-app'); else log('cleared-recreated-app incomplete'); } catch (clearErr) { log('cleared-recreated-app ' + clearErr); }
     }
     if (!fso.FolderExists(appDir)) {
       try { fso.MoveFolder(prev, appDir); log('restored-app'); } catch (backErr) { log('restored-app ' + backErr); }
@@ -123,7 +142,7 @@ if (!ok) {
   // Restore the runtime payload if the installer emptied it.
   if (fso.FolderExists(runtimeBak) && !runtimeHealthy()) {
     try {
-      if (fso.FolderExists(runtime)) fso.DeleteFolder(runtime, true);
+      if (fso.FolderExists(runtime) && !deleteTreeSafe(runtime)) throw new Error('cannot clear runtime safely');
       fso.MoveFolder(runtimeBak, runtime);
       log('runtime-restored');
     } catch (rtErr) { log('runtime-restore ' + (rtErr && rtErr.message ? rtErr.message : rtErr)); }
@@ -136,12 +155,12 @@ if (!ok) {
   // The installer can leave runtime half extracted even when it "succeeded".
   if (fso.FolderExists(runtimeBak) && !runtimeHealthy()) {
     try {
-      if (fso.FolderExists(runtime)) fso.DeleteFolder(runtime, true);
+      if (fso.FolderExists(runtime) && !deleteTreeSafe(runtime)) throw new Error('cannot clear runtime safely');
       fso.MoveFolder(runtimeBak, runtime);
       log('runtime-restored-after-ok');
     } catch (rtErr2) { log('runtime-restore ' + (rtErr2 && rtErr2.message ? rtErr2.message : rtErr2)); }
   } else if (fso.FolderExists(runtimeBak)) {
-    try { fso.DeleteFolder(runtimeBak, true); log('runtime-backup-dropped'); } catch (dropErr) { log('runtime-backup-drop ' + dropErr); }
+    try { if (deleteTreeSafe(runtimeBak)) log('runtime-backup-dropped'); else log('runtime-backup-drop incomplete'); } catch (dropErr) { log('runtime-backup-drop ' + dropErr); }
   }
   try {
     var marker = fso.CreateTextFile(resources + '\\dsh-purge-reapply-asar', true);

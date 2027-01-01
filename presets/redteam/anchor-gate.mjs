@@ -96,7 +96,8 @@ function instructionHintMessages(messages, state) {
       kept.push(message)
       continue
     }
-    if (state.instructionHinted) continue
+    /* 不用 state.instructionHinted 短路丢弃：宿主每步重新注入的 agent-instructions
+       都要换成路径提示；continue 掉会导致提示也没了、模型既看不到说明也看不到 pointer。 */
     const paths = extractInstructionPaths(message)
     if (paths.length === 0) {
       kept.push(message)

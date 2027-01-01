@@ -10,6 +10,8 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import * as httpMod from '../lib/http.js'
+import { originVerdict } from '../lib/redteam/bridge.js'
 import {
   allowPluginRequest,
   headerOf,
@@ -59,17 +61,36 @@ test('Sec-Fetch-Site 大小写不敏感', () => {
   assert.equal(allowPluginRequest(req({ 'sec-fetch-site': 'Cross-Site' }), res), false)
 })
 
-test('Sec-Fetch-Site: same-origin / none / same-site 放行', () => {
-  for (const site of ['same-origin', 'none', 'same-site']) {
+test('Sec-Fetch-Site: same-origin / none 放行，same-site 拒绝', () => {
+  for (const site of ['same-origin', 'none']) {
     const res = fakeResponse()
     assert.equal(allowPluginRequest(req({ 'sec-fetch-site': site, ...SAME_ORIGIN }), res), true, site)
   }
+  for (const site of ['same-site', 'Same-Site']) {
+    const res = fakeResponse()
+    assert.equal(allowPluginRequest(req({ 'sec-fetch-site': site, ...SAME_ORIGIN }), res), false, site)
+    assert.equal(res.status, 403)
+  }
 })
 
-test('Origin: null 拒绝（sandbox iframe / file:// 页面）', () => {
-  const res = fakeResponse()
-  assert.equal(allowPluginRequest(req({ origin: 'null', host: '127.0.0.1:43120' }), res), false)
-  assert.equal(res.status, 403)
+test('Origin: null 只在 sec-fetch-site 为 none/空且 Host 本机时放行（区分桌面与 sandbox iframe）', () => {
+  for (const extra of [{}, { 'sec-fetch-site': 'none' }]) {
+    const res = fakeResponse()
+    assert.equal(allowPluginRequest(req({ origin: 'null', host: '127.0.0.1:43120', ...extra }), res), true)
+    assert.equal(res.ended, false)
+  }
+  // sandbox iframe：浏览器标了 same-origin / cross-site 但给 opaque Origin: null
+  for (const site of ['same-origin', 'cross-site', 'same-site']) {
+    const res = fakeResponse()
+    assert.equal(allowPluginRequest(req({ origin: 'null', host: '127.0.0.1:43120', 'sec-fetch-site': site }), res), false, site)
+    assert.equal(res.status, 403)
+  }
+  // Host 非本机或缺失时绝不放行
+  for (const host of ['evil.example:43120', 'example.com', '']) {
+    const res = fakeResponse()
+    assert.equal(allowPluginRequest(req({ origin: 'null', host, 'sec-fetch-site': 'none' }), res), false, host)
+    assert.equal(res.status, 403)
+  }
 })
 
 test('Origin 与 Host 完全同源时放行', () => {
@@ -264,4 +285,85 @@ test('readJsonBody：上限按累计字节算，不是按分片数', async () =>
     () => readJsonBody(bodyRequest(['12345', '67890']), 8),
     /request body too large/,
   )
+})
+
+test('桌面端 Origin: app:// 在本机 Host 下放行，跨站/非本机 Host/畸形 app 值拒绝', () => {
+  for (const origin of ['app://dsh', 'APP://DSH', 'app://dsh-desktop']) {
+    for (const extra of [{}, { 'sec-fetch-site': 'none' }, { 'sec-fetch-site': 'same-origin' }]) {
+      const res = fakeResponse()
+      assert.equal(allowPluginRequest(req({ origin, host: '127.0.0.1:43120', ...extra }), res), true, origin + ' ' + JSON.stringify(extra))
+    }
+  }
+  for (const h of [{ origin: 'app://dsh', host: 'evil.example:43120' }, { origin: 'app://dsh', host: '' }, { origin: 'app:javascript:alert(1)', host: '127.0.0.1:43120' }, { origin: 'app://dsh', host: '127.0.0.1:43120', 'sec-fetch-site': 'cross-site' }, { origin: 'app://dsh', host: '127.0.0.1:43120', 'sec-fetch-site': 'same-site' }]) {
+    const res = fakeResponse()
+    assert.equal(allowPluginRequest(req(h), res), false, JSON.stringify(h))
+    assert.equal(res.status, 403)
+  }
+})
+
+test('非 http(s) scheme 的 Origin（如 ftp://）即使 host 相同也拒绝', () => {
+  const res = fakeResponse()
+  assert.equal(allowPluginRequest(req({ origin: 'ftp://127.0.0.1:43120', host: '127.0.0.1:43120' }), res), false)
+})
+
+test('allowPluginRequest 与 bridge originVerdict 对同一来源判定完全一致', () => {
+  const hosts = ['127.0.0.1:43120', 'localhost:43120', '[::1]:43120', 'evil.example:43120', '']
+  const sites = [undefined, '', 'none', 'same-origin', 'same-site', 'cross-site']
+  const origins = [undefined, '', 'null', 'app://dsh', 'http://127.0.0.1:43120', 'http://evil.example:43120', 'https://localhost:43120']
+  for (const host of hosts) {
+    for (const site of sites) {
+      for (const origin of origins) {
+        const headers = {}
+        if (host !== '') headers.host = host
+        if (site !== undefined) headers['sec-fetch-site'] = site
+        if (origin !== undefined) headers.origin = origin
+        const gotHttp = allowPluginRequest({ method: 'POST', headers }, fakeResponse())
+        const gotBridge = originVerdict({ host, site: site || '', origin })
+        assert.equal(gotHttp, gotBridge, JSON.stringify({ host, site, origin }))
+      }
+    }
+  }
+})
+
+test('wrapRouteHandler：同步 throw 与 async rejection 都转 500 JSON 而不向外抛', async () => {
+  const wrap = httpMod.wrapRouteHandler
+  assert.equal(typeof wrap, 'function')
+  for (const fn of [
+    () => { throw new Error('sync boom') },
+    async () => { throw new Error('async boom') },
+  ]) {
+    const wrapped = wrap(fn, '/test')
+    const res = fakeResponse()
+    const warnings = []
+    const origWarn = console.warn
+    console.warn = (...args) => warnings.push(args.join(' '))
+    try {
+      const out = await wrapped({ method: 'GET', headers: {} }, res)
+      assert.equal(out, undefined)
+    } finally {
+      console.warn = origWarn
+    }
+    assert.equal(res.status, 500)
+    assert.equal(res.headers['no-store'] === undefined && res.headers['cache-control'], 'no-store')
+    assert.equal(JSON.parse(res.body).ok, false)
+    assert.equal(warnings.length, 1)
+  }
+  const okWrapped = wrap(async () => 'ret-ok', '/ok')
+  assert.equal(await okWrapped({}, fakeResponse()), 'ret-ok')
+})
+
+test('wrapRouteHandler / sendJson：响应已结束或已写头时不重复 writeHead 抛错', async () => {
+  const wrap = httpMod.wrapRouteHandler
+  const writeHeadCalls = []
+  const res = {
+    headersSent: true, writableEnded: false, destroyed: false,
+    writeHead: (...a) => { writeHeadCalls.push(a); throw new Error('ERR_HTTP_HEADERS_SENT') },
+    end: () => { res.endedCalled = true },
+  }
+  const wrapped = wrap(async () => { throw new Error('late boom') }, '/late')
+  await assert.doesNotReject(() => wrapped({}, res))
+  assert.equal(writeHeadCalls.length, 0)
+  assert.equal(res.endedCalled, true)
+  const endedRes = { writableEnded: true, writeHead: () => { throw new Error('must not write') }, end: () => { throw new Error('must not end') } }
+  assert.doesNotThrow(() => sendJson(endedRes, 200, { ok: true }))
 })

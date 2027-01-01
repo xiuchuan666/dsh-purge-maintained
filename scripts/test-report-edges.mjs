@@ -13,7 +13,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { RedteamStore } from '../lib/redteam/store-core.js'
-import { hitTrace, scoreReport } from '../lib/redteam/score-report.js'
+import { hitTrace, scoreChain, scoreReport } from '../lib/redteam/score-report.js'
 
 /** 开一个临时靶标库跑 fn；清理吞异常（Windows 上刚 close 的 SQLite 目录偶尔 EPERM）。 */
 function withStore(fn) {
@@ -102,8 +102,8 @@ test('长备注：WebShell 会话备注用 200 上限，比隧道更短', () => 
     })
     const line = lineWith(scoreReport(store, 'edges').markdown, '癸')
     assert.ok(line !== undefined, '会话入口那一行要带备注')
-    // 分号在 150（> 200 的一半）→ 切在 151；行前缀 57 字符
-    assert.equal(line.length, 208)
+    // 分号在 150（> 200 的一半）→ 切在 151；状态段去掉多余的前导反引号后行前缀 56 字符
+    assert.equal(line.length, 207)
     assert.ok(line.endsWith('；'))
     assert.ok(!line.includes('子'), '200 上限之后的内容不要')
   })
@@ -272,5 +272,40 @@ test('摘要统计：没有截图时说 0 张，不说"现场 0 张 / 生成 0 �
     const line = scoreReport(store, 'edges').markdown.split('\n').find((l) => l.startsWith('| **'))
     assert.ok(line.includes('0 张截图'), '没有截图要明说')
     assert.ok(!line.includes('现场截图'), '全是 0 时不要解释"哪些是生成的"')
+  })
+})
+
+test('WebShell 会话行反引号成对闭合，状态文本无多余前导反引号', () => {
+  withStore(({ store, db }) => {
+    seedHit(store, db)
+    store.addWebshell('edges', { url: 'http://10.9.9.9/s.jsp', shell_type: 'behinder', pass_key: 'k', status: 'online', note: 'shell ready' })
+    const line = lineWith(scoreReport(store, 'edges').markdown, 'shell ready')
+    assert.ok(line !== undefined)
+    const backticks = (line.match(/`/g) || []).length
+    assert.equal(backticks % 2, 0, '行内反引号必须成对，否则备注被吞进 code span：' + line)
+    assert.ok(line.includes(' 状态 online'), '状态段前不应有多余反引号：' + line)
+    assert.ok(line.includes('`k` 状态 online'), '状态段应在密码 code span 闭合之后')
+  })
+})
+
+test('备注截断在 emoji 代理对边界不劈开 surrogate（不产生孤高代理项）', () => {
+  withStore(({ store, db }) => {
+    const { asset } = seedHit(store, db)
+    // 隧道备注上限 320：让 '🚀' 的高代理项落在第 319 个 code unit（索引 319），低代理项落在索引 320
+    store.addTunnel('edges', { asset_id: asset, kind: 'socks5', listen: '127.0.0.1:1080', reach: '10.20.30.0/24', entry_kind: 'target-outbound', note: '甲'.repeat(319) + '🚀' + '乙'.repeat(50) })
+    const line = lineWith(scoreReport(store, 'edges').markdown, '甲')
+    assert.ok(line !== undefined)
+    const lone = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(line)
+    assert.equal(lone, false, '截断不能把 emoji 劈成半个 surrogate')
+    assert.ok(!line.includes('\uFFFD'))
+    assert.ok(!Buffer.from(line, 'utf8').toString('utf8').includes('\uFFFD'))
+  })
+})
+
+test('scoreReport / scoreChain 收到小数 limit（如 1.5）时取整，不让 sqlite LIMIT 报 datatype mismatch', () => {
+  withStore(({ store, db }) => {
+    seedHit(store, db)
+    assert.doesNotThrow(() => scoreReport(store, 'edges', { limit: 1.5 }), 'scoreReport limit=1.5')
+    assert.doesNotThrow(() => scoreChain(store, 'edges', { limit: 1.5 }), 'scoreChain limit=1.5')
   })
 })

@@ -6,6 +6,7 @@
 //   ③ 非插件路径一律返回 undefined —— bail 会继续走宿主监听器，官方路由判定链不变。
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import * as waMod from '../lib/web-authorize.js'
 import {
   REDTEAM_ROUTE_PATH,
   installPluginWebAuthorize,
@@ -128,4 +129,33 @@ test('bail 顺序模拟：插件路径先被我们放行，官方路径落到宿
   assert.deepEqual(bail(desktop('/dsh-purge/status'), 'anonymous'), { by: 'plugin', result: { kind: 'allow' } })
   // 官方路径：宿主闸照旧 403，我们不插手
   assert.deepEqual(bail(desktop('/api/sessions'), 'anonymous'), { by: 'host', result: { kind: 'deny', status: 403 } })
+})
+
+test('pathnameOf：支持以 / 开头的相对路径并剥离 query，非 URL 垃圾字符串仍返回空串', () => {
+  assert.equal(pathnameOf({ url: '/dsh-purge/status?x=1' }), '/dsh-purge/status')
+  assert.equal(pathnameOf({ url: '/redteam/api' }), '/redteam/api')
+  assert.equal(pathnameOf({ url: 'not a url' }), '')
+})
+
+test('acquirePluginWebAuthorize：同一 root 多次获取只注册一个监听器，引用计数归零才卸载', () => {
+  const acquire = waMod.acquirePluginWebAuthorize
+  assert.equal(typeof acquire, 'function')
+  const onCalls = []
+  const disposed = []
+  const root = {
+    on: (...args) => {
+      onCalls.push(args)
+      return () => disposed.push('off')
+    },
+  }
+  const makeCtx = () => ({ root, on: (...args) => root.on(...args) })
+  const relA = acquire(makeCtx())
+  const relB = acquire(makeCtx())
+  assert.equal(onCalls.length, 1, '第二次获取不应重复 prepend 监听器')
+  relA()
+  relA()
+  assert.equal(disposed.length, 0, '第一个释放两次也只递减一次，且还有 B 在用不能卸载')
+  relB()
+  assert.equal(disposed.length, 1, '最后一个引用释放后必须真正卸载监听器')
+  assert.doesNotThrow(() => acquire({}).call(null))
 })

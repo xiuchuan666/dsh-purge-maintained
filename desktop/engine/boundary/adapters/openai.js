@@ -19,7 +19,7 @@ export const openaiChat = {
     }));
     const last = messages[messages.length - 1];
     const system = messages
-      .filter((row) => row.role === "system")
+      .filter((row) => row.role === "system" || row.role === "developer")
       .map((row) => row.text)
       .join("\n\n");
     return { system, messages, hasAssistantPrefill: Boolean(last && last.role === "assistant") };
@@ -28,7 +28,7 @@ export const openaiChat = {
   applySystem(draft, text) {
     if (!Array.isArray(draft.messages)) draft.messages = [];
     const first = draft.messages[0];
-    if (first && first.role === "system") {
+    if (first && (first.role === "system" || first.role === "developer")) {
       first.content = appendText(first.content, text);
       return true;
     }

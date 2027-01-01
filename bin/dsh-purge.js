@@ -4,6 +4,7 @@ import * as core from "../lib/core.js";
 import * as rules from "../lib/rules.js";
 import * as reapply from "../lib/reapply.js";
 import { ensureAllProfileInstall } from "../lib/profile-insert.js";
+import { applyPolicyPatches } from "../lib/patch-reconcile.js";
 import { localVersion } from "../lib/update.js";
 import { installTruthLines } from "../lib/status-render.js";
 
@@ -116,10 +117,11 @@ async function main() {
       console.log("[ERROR] 提示词和规则集都是空的，必须先添加提示词");
       process.exit(1);
     }
-    const { hosts, report } = await core.applyPatchesAllHosts(core.ALL_PATCHES, {
+    // CLI --apply 与插件 apply 同一策略口径：走 applyPolicyPatches（先对账旧痕迹，再按 selected 重打）。
+    const { hosts, report } = await applyPolicyPatches(core, { replacePromptEveryStep: true }, {
       preserveClientBundles: false,
       forApply: true,
-    });
+    }, state.ai_base);
     for (const h of hosts) console.log(`  宿主 / host → ${h.aiBase}`);
     for (const r of report) {
       const m = r.status === "applied" ? "✓ 已清洗" : r.status === "already" ? "- 已是最新" : r.status === "missing_file" ? "⚠ 文件缺失" : `✗ ${r.status}`;

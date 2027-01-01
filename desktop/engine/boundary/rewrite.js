@@ -28,13 +28,14 @@ export const DEFAULT_MAX_INJECT_BYTES = 4096;
 export function normalizePolicy(policy = {}) {
   const source = policy && typeof policy === "object" ? policy : {};
   const max = Number(source.maxInjectBytes);
+  const every = Number(source.reinjectEvery);
   return {
     enabled: source.enabled !== false,
     mode: typeof source.mode === "string" ? source.mode : "portable",
     systemPrefix: typeof source.systemPrefix === "string" ? source.systemPrefix : "",
     assistantPrefill: typeof source.assistantPrefill === "string" ? source.assistantPrefill : "",
     scrubHistory: source.scrubHistory !== false,
-    reinjectEvery: Number.isFinite(Number(source.reinjectEvery)) ? Number(source.reinjectEvery) : 6,
+    reinjectEvery: Number.isFinite(every) && every >= 0 ? Math.floor(every) : 6,
     maxInjectBytes: Number.isFinite(max) && max >= 0 ? Math.floor(max) : DEFAULT_MAX_INJECT_BYTES,
     passThroughUnknown: source.passThroughUnknown !== false,
   };

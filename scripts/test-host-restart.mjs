@@ -302,7 +302,8 @@ test("append 失败时名额退还：会话一直写不进去也不会被永久�
   subagentControl.installSubagentControl(a.ctx, {});
   const onEvent = a.regs[0].fn;
 
-  // 会话已关：append 抛错。每 tick 都还会再试，不会一次失败就彻底放弃。
+  // 会话已关：append 抛错。失败的名额全部退还，每 tick 都还能再试满 4 次，
+  // 不会一次失败就彻底放弃。
   let attempts = 0;
   const closed = { header: { origin: "subagent" }, append: () => { attempts += 1; throw new Error("closed"); } };
   const tick = async () => {
@@ -311,8 +312,8 @@ test("append 失败时名额退还：会话一直写不进去也不会被永久�
     return attempts;
   };
   assert.equal(await tick(), 4);
-  assert.equal(await tick(), 5);
-  assert.equal(await tick(), 6);
+  assert.equal(await tick(), 8);
+  assert.equal(await tick(), 12);
 
   // 换成能写的会话，仍然拿到完整的 4 次额度
   const sink = [];
@@ -322,13 +323,10 @@ test("append 失败时名额退还：会话一直写不进去也不会被永久�
   assert.equal(sink.length, 4);
 });
 
-test("现状锁定：同一 tick 的多条 never 共享同一个计数，退还时把计数写回旧值", async () => {
-  // 注释里写的是「先同步占位，append 失败再退回」，但退还写回的是事件读到的那份 n，
-  // 同一 tick 里 4 条事件读到的 n 各不相同（0/1/2/3），退还按队列顺序写回，
-  // 最后落成 3 —— 于是下一个 tick 又能再补 1 次。效果是「写不进去的会话每 tick 漏 1 个名额」，
-  // 不是注释期望的「完全退还」。后果很轻（最多多写几次失败的 append），
-  // 但断言必须钉住它，否则将来有人把 MAX_FLIPS 调到 1 或改成 Set 计数时，
-  // 会以为这里已经严格了。
+test("同一 tick 的多条 never 共享同一个计数，失败退还按当前值 -1，不写回旧快照", async () => {
+  // 先同步占位，append 失败再退回。同一 tick 里 4 条事件读到的 n 各不相同（0/1/2/3），
+  // 但退还必须按「当前计数 -1」而不是写回旧快照 n：写回旧值会残留幽灵名额，
+  // 下一个 tick 只能再补 1 次。严格退还后，写不进去的会话每个 tick 都能重试完整 4 次。
   const a = fakeCtx();
   subagentControl.installSubagentControl(a.ctx, {});
   const onEvent = a.regs[0].fn;
@@ -341,9 +339,9 @@ test("现状锁定：同一 tick 的多条 never 共享同一个计数，退还�
     return attempts - before;
   };
   assert.equal(await tick(), 4);
-  // 严格退还的话这里应该是 4（额度全部还回来）；实际是 1
-  assert.equal(await tick(), 1);
-  assert.equal(await tick(), 1);
+  // 额度全部还回来：每个 tick 都能重新占满 4 个名额。
+  assert.equal(await tick(), 4);
+  assert.equal(await tick(), 4);
 });
 
 test("观察者自己抛错也不会把宿主的 append 链带崩", async () => {

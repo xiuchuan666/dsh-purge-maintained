@@ -168,14 +168,16 @@ async function main() {
   }
 
   // Win32_Process.Create：父进程是 CIM 服务，脱离宿主进程树（A1 实测有效）
+  // 用当前 node 的绝对路径而不是裸 `node`：nvm/fnm 装的 node 常不在 CIM 服务的系统 PATH 里。
+  const nodeExe = '"' + String(process.execPath).replace(/"/g, '') + '"';
   const ps = [
     '-NoProfile',
     '-Command',
     '$r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = ' +
-      "'" + 'node "' + scriptPath.replace(/'/g, "''") + '"' + "'" + ' }; ' +
+      "'" + nodeExe + ' "' + scriptPath.replace(/'/g, "''") + '"' + "'" + ' }; ' +
       'Write-Output ($r.ReturnValue.ToString() + "|" + $r.ProcessId.ToString())',
   ];
-  const launched = spawnSync('powershell', ps, { encoding: 'utf8', windowsHide: true });
+  const launched = spawnSync('powershell', ps, { encoding: 'utf8', windowsHide: true, timeout: 30000 });
   const out = String(launched.stdout || '').trim();
   const [rc, pid] = out.split('|');
   if (rc !== '0') {

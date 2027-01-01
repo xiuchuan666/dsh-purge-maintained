@@ -99,9 +99,14 @@ function runsDirOf(deps) {
   return path.join(deps.dataDir, RUNS_DIR);
 }
 
+function safeRunId(runId) {
+  return typeof runId === "string" && runId.length > 0 && runId.length <= 128
+    && !/[\\/]/.test(runId) && !runId.includes("..") && !runId.includes("\0");
+}
+
 function persistRun(deps, record) {
   const dir = runsDirOf(deps);
-  if (!dir) return "";
+  if (!dir || !safeRunId(record && record.runId)) return "";
   try {
     fs.mkdirSync(dir, { recursive: true });
     const file = path.join(dir, `${record.runId}.json`);
@@ -114,6 +119,7 @@ function persistRun(deps, record) {
 }
 
 function readRunFile(dir, runId) {
+  if (!safeRunId(runId)) return null;
   try {
     return JSON.parse(fs.readFileSync(path.join(dir, `${runId}.json`), "utf8"));
   } catch {

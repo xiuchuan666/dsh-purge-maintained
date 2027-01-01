@@ -418,3 +418,41 @@ test('registerModelTools 注册三个工具并回传注册结果', () => {
   assert.deepEqual(out, ['purge_status', 'purge_apply', 'purge_revert'])
   assert.equal(tools.registered.length, 3)
 })
+
+
+/* ────────────────────────── 审计回归：非撞名异常不中断整批注册 ────────────────────────── */
+
+test('registerChatCommands：某条命令主名与备用名都抛非撞名错误时，跳过该条并继续注册其余三条', (t) => {
+  t.mock.method(console, 'warn', () => {})
+  const commands = {
+    registered: [],
+    register(spec) {
+      if (spec.name === 'rules' || spec.name === 'purge-rules') {
+        throw new Error('command input schema rejected')
+      }
+      this.registered.push(spec.name)
+    },
+  }
+  let out
+  assert.doesNotThrow(() => {
+    out = registerChatCommands(commands, { config: CONFIG, ctx: CTX, handlers: fakeHandlers().handlers, rewind: fakeRewind() })
+  })
+  assert.deepEqual(out, ['purge', null, 'skills', 'rewind'])
+  assert.deepEqual(commands.registered, ['purge', 'skills', 'rewind'])
+})
+
+test('registerChatCommands：单条命令非撞名异常不冒泡，调用方后续模型工具与路由注册仍执行', (t) => {
+  t.mock.method(console, 'warn', () => {})
+  const calls = []
+  const commands = {
+    register(spec) {
+      if (spec.name === 'purge' || spec.name === 'purge-cmd') throw new Error('host command registry rejected')
+      calls.push(`cmd:${spec.name}`)
+    },
+  }
+  // 对应 lib/index.js apply 中 registerChatCommands 后紧接着 registerModelTools / installWebServer（外层无逐条兜底）
+  registerChatCommands(commands, { config: CONFIG, ctx: CTX, handlers: fakeHandlers().handlers, rewind: fakeRewind() })
+  calls.push('registerModelTools')
+  calls.push('installWebServer')
+  assert.deepEqual(calls, ['cmd:rules', 'cmd:skills', 'cmd:rewind', 'registerModelTools', 'installWebServer'])
+})

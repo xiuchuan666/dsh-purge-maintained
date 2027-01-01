@@ -167,15 +167,16 @@ test("refreshHungOperator：mtime 变了就算缓存失配（返回新对象）"
   assert.notEqual(a, b, "mtime 变了必须重算，否则改了文件要等重启");
 });
 
-test("refreshHungOperator：一旦挂上内存钉子，之后改盘上的文件不会改变注入正文（现状）", () => {
+test("refreshHungOperator：外部改盘在下一次刷新立即生效（不再被内存钉住）", () => {
   const home = freshHome("pinned");
   const first = ps.refreshHungOperator(home);
   fs.writeFileSync(path.join(home, "prompt-inject.md"), "后写的正文\n", "utf8");
   const future = new Date(Date.now() + 5000);
   fs.utimesSync(path.join(home, "prompt-inject.md"), future, future);
   const after = ps.refreshHungOperator(home);
-  assert.equal(after.text, first.text, "resolveInjectText 里框内提交优先于磁盘，改盘不生效");
-  assert.equal(core.hungOperatorPrompt(), first.text);
+  assert.notEqual(after.text, first.text, "改盘后必须换新正文");
+  assert.equal(after.text.trim(), "后写的正文");
+  assert.equal(core.hungOperatorPrompt().trim(), "后写的正文");
 });
 
 test("refreshHungOperator：换一个 home 一定重算（缓存带 home 维度）", () => {
@@ -196,6 +197,8 @@ test("refreshHungOperator：无参时用 findDshHome，且会把正文钉进内�
 test("refreshHungOperator：提交版本变化也会让缓存失效", () => {
   const home = freshHome("rev");
   const a = ps.refreshHungOperator(home);
+  // UI 保存路径会同时落盘 + 记提交版本；这里模拟同一次保存。
+  fs.writeFileSync(path.join(home, "prompt-inject.md"), "第三个版本正文\n", "utf8");
   core.rememberCommittedOverride(home, "第三个版本正文\n");
   const b = ps.refreshHungOperator(home);
   assert.notEqual(a, b);

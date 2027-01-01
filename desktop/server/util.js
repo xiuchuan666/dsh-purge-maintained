@@ -10,6 +10,15 @@ import path from "node:path";
 import { randomBytes } from "node:crypto";
 
 export function sendJson(response, status, payload) {
+  if (!response || response.writableEnded || response.destroyed) return;
+  if (response.headersSent) {
+    try {
+      response.end();
+    } catch {
+      /* socket 已断开 */
+    }
+    return;
+  }
   const body = Buffer.from(JSON.stringify(payload), "utf8");
   response.writeHead(status, {
     "content-type": "application/json; charset=utf-8",
@@ -26,27 +35,44 @@ export function sendError(response, status, code, message) {
 export async function readJsonBody(request, limit = 2 * 1024 * 1024) {
   const chunks = [];
   let total = 0;
+  let overflow = false;
   for await (const chunk of request) {
+    if (overflow) continue;
     total += chunk.length;
     if (total > limit) {
-      const error = new Error("请求体过大");
-      error.statusCode = 413;
-      error.code = "BODY_TOO_LARGE";
-      throw error;
+      // 超限后继续消费但不再累积：async iterator 提前 return 会销毁底层 socket，
+      // 客户端收到的是 ECONNRESET 而不是干净的 413。
+      overflow = true;
+      chunks.length = 0;
+      continue;
     }
     chunks.push(chunk);
+  }
+  if (overflow) {
+    const error = new Error("请求体过大");
+    error.statusCode = 413;
+    error.code = "BODY_TOO_LARGE";
+    throw error;
   }
   if (!chunks.length) return {};
   const text = Buffer.concat(chunks).toString("utf8").trim();
   if (!text) return {};
+  let parsed;
   try {
-    return JSON.parse(text);
+    parsed = JSON.parse(text);
   } catch {
     const error = new Error("请求体不是合法 JSON");
     error.statusCode = 400;
     error.code = "BAD_JSON";
     throw error;
   }
+  if (parsed === null) {
+    const error = new Error("请求体 JSON 不能是 null");
+    error.statusCode = 400;
+    error.code = "BAD_JSON";
+    throw error;
+  }
+  return parsed;
 }
 
 /** 原子写：先写同目录 .tmp 再 rename，断电不会留半截文件。 */

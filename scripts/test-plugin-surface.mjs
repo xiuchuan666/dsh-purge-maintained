@@ -1,4 +1,4 @@
-﻿// lib/index.js 的插件面契约测试。
+// lib/index.js 的插件面契约测试。
 //
 // 它是整个插件唯一被宿主直接读取的模块（宿主读 name / inject，用户读
 // normalizeConfig 的返回值），却一直是覆盖率 0%——本轮之前没有任何测试
@@ -111,7 +111,7 @@ test('45 个默认值逐个锁定（改任何一个都必须显式改这份清�
     streamGuardOffRescue: true,
     driftGuard: true,
     refusalMemory: true,
-    inputNormalize: true,
+    inputNormalize: false,
     cotGuard: true,
     cotMaxTokensFloor: 32768,
     // 1.1.124 补丁分层策略：非解限/破缓存设计的 8 条补丁默认关闭，可单独/一键恢复
